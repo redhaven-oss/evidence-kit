@@ -17,12 +17,12 @@ function sh(cmd, cwd = repo) {
   return execFileSync("bash", ["-c", cmd], { cwd, encoding: "utf8" });
 }
 
-function ek(args, env = {}) {
+function ek(args, env = {}, cwd = repo) {
   // Without this, `node --test` run by evidence-kit would report to this test
   // runner instead of exiting with its own status.
   const { NODE_TEST_CONTEXT, ...base } = process.env;
   const res = spawnSync(process.execPath, [CLI, ...args], {
-    cwd: repo,
+    cwd,
     encoding: "utf8",
     env: { ...base, PATH: `${binDir}:${process.env.PATH}`, GH_SHIM_STATE: stateFile, GH_TOKEN: "ghp_fake", ...env },
   });
@@ -166,4 +166,58 @@ test("hooks block gh pr create until evidence exists", () => {
   ek(["none", "--reason", "Docs only"]);
   const ok = spawnSync(process.execPath, [path.join(KIT, "hooks", "pre-tool.mjs")], { input, encoding: "utf8" });
   assert.equal(ok.stdout, "");
+});
+
+test("init merges .claude/settings.json, adds the AGENTS.md rule, and copies workflows", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ek-init-"));
+  try {
+    sh(`git init -q -b main
+        mkdir -p .claude
+        printf '{"permissions":{"allow":["Bash(npm test)"]},"enabledPlugins":{"other@x":true}}' > .claude/settings.json
+        printf '# Agents\\n\\nUse pnpm.\\n' > AGENTS.md`, dir);
+    const r = ek(["init", "--ci", "--with-agent"], {}, dir);
+    assert.equal(r.code, 0, r.err);
+
+    const settings = JSON.parse(fs.readFileSync(path.join(dir, ".claude", "settings.json"), "utf8"));
+    assert.deepEqual(settings.permissions, { allow: ["Bash(npm test)"] }, "existing keys kept");
+    assert.equal(settings.enabledPlugins["other@x"], true);
+    assert.equal(settings.enabledPlugins["evidence-kit@evidence-kit"], true);
+    assert.deepEqual(settings.extraKnownMarketplaces["evidence-kit"], { source: { source: "github", repo: "therecluse26/evidence-kit" } });
+
+    const agents = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+    assert.match(agents, /^# Agents\n\nUse pnpm\.\n\n<!-- evidence-kit:rule:start -->\n## Pull request evidence/);
+    assert.match(agents, /<!-- evidence-kit:rule:end -->\n$/);
+    for (const wf of ["evidence-gate.yml", "evidence-agent.yml"]) assert.ok(fs.existsSync(path.join(dir, ".github", "workflows", wf)), wf);
+    assert.ok(fs.existsSync(path.join(dir, ".evidence.json")));
+
+    // Idempotent: a second run changes nothing.
+    const snapshot = sh("cat .claude/settings.json AGENTS.md .gitignore", dir);
+    const again = ek(["init", "--ci", "--with-agent"], {}, dir);
+    assert.equal(again.code, 0, again.err);
+    assert.equal(sh("cat .claude/settings.json AGENTS.md .gitignore", dir), snapshot);
+
+    // An explicit opt-out is respected unless --force.
+    settings.enabledPlugins["evidence-kit@evidence-kit"] = false;
+    fs.writeFileSync(path.join(dir, ".claude", "settings.json"), JSON.stringify(settings));
+    const off = ek(["init"], {}, dir);
+    assert.match(off.out, /disables evidence-kit@evidence-kit/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, ".claude", "settings.json"), "utf8")).enabledPlugins["evidence-kit@evidence-kit"], false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("init leaves an unparseable .claude/settings.json alone and creates AGENTS.md", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ek-init-"));
+  try {
+    sh(`git init -q -b main && mkdir -p .claude && printf '{ not json' > .claude/settings.json`, dir);
+    const r = ek(["init"], {}, dir);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /left \.claude\/settings\.json alone/);
+    assert.equal(fs.readFileSync(path.join(dir, ".claude", "settings.json"), "utf8"), "{ not json");
+    assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /evidence-kit:rule:start[\s\S]*prove-pr/);
+    assert.ok(!fs.existsSync(path.join(dir, ".github")), "no workflows without --ci/--with-agent");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
