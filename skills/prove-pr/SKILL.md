@@ -28,8 +28,10 @@ renders all entries and posts them.
   worktree. Uncommitted changes are invisible to it.
 - Make sure the base branch is fetched: `git fetch origin <base>`.
 - `evidence-kit doctor` lists what is installed. Video needs ffmpeg and
-  Playwright (`evidence-kit ui install`, add `--with-deps` on a fresh Linux CI
-  runner). Posting media needs gh 2.99+ logged in with a personal token, not
+  Playwright with its Chromium. Install the repo's dependencies first, then run
+  `evidence-kit ui install` (add `--with-deps` on a fresh Linux CI runner): it
+  installs the Chromium that matches the repo's own Playwright, or a separate
+  Playwright when the repo has none. Posting media needs gh 2.99+ logged in with a personal token, not
   the Actions `GITHUB_TOKEN` (see `references/posting.md`).
 - Read `.evidence.json` if it exists: base branch, setup and test commands,
   how to start the app, configured benchmarks.

@@ -1,6 +1,6 @@
 # Example: let a headless Claude Code agent record and post evidence on every
-# PR, with no human in the loop. Adapt the "Start services" step and
-# .evidence.json → app to your stack.
+# PR, with no human in the loop. Adapt the "App dependencies and services" step
+# and .evidence.json → app to your stack.
 #
 # Secrets:
 #   ANTHROPIC_API_KEY     for Claude Code
@@ -60,20 +60,22 @@ jobs:
           npm install -g "$RUNNER_TEMP/evidence-kit"
           evidence-kit --version
 
-      # Only needed for repos with UI changes. Playwright's own install script
-      # pulls Chromium and its system libraries.
+      # Install the app's dependencies here, before the browser: when the repo
+      # has its own Playwright, `ui install` installs the Chromium build that
+      # matches it, and recordings use it. Also start whatever the app needs (a
+      # database, a cache, seed data, test users). The agent starts the app
+      # itself from .evidence.json → app.start.
+      # - name: App dependencies and services
+      #   run: |
+      #     npm ci
+      #     docker compose up -d db redis
+      #     npm run db:migrate && npm run db:seed
+
+      # Only needed for repos with UI changes. Installs Chromium (and its system
+      # libraries) for the repo's own Playwright, or a separate Playwright into
+      # .evidence/tools if the repo has none.
       - name: Browser
         run: evidence-kit ui install --with-deps
-
-      # Start whatever the app needs before the agent records evidence: a
-      # database, a cache, seed data, test users. The agent starts the app
-      # itself from .evidence.json → app.start. Delete this step if the app
-      # needs nothing.
-      # - name: Start services
-      #   run: |
-      #     docker compose up -d db redis
-      #     npm ci
-      #     npm run db:migrate && npm run db:seed
 
       - name: Record and post evidence
         env:
