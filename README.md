@@ -41,8 +41,10 @@ npm install -g github:therecluse26/evidence-kit   # provides `evidence-kit`
 ```
 
 Requirements: Node 22+, git, GitHub CLI 2.99+ (for `--attach`), ffmpeg for
-video, and Playwright with Chromium for UI capture (`evidence-kit ui install`,
-or use the repo's own Playwright). `evidence-kit doctor` checks all of it.
+video, and Playwright with Chromium for UI capture. Recordings use the repo's
+own Playwright when it has one; `evidence-kit ui install` installs the Chromium
+that matches it (after the repo's dependencies are installed), or a separate
+Playwright when the repo has none. `evidence-kit doctor` checks all of it.
 
 ## Set up a repository
 
@@ -130,9 +132,10 @@ plugin, records the evidence and posts it. It needs two secrets:
   token that cannot attach, `post` still posts all text evidence and marks the
   media as not attached.
 
-Adapt its commented "Start services" step for whatever the app needs (a
-database, seed data), and `.evidence.json` → `app` for how the agent starts the
-app itself. The job needs gh 2.99+ for `--attach` and upgrades gh if the
+Adapt its commented "App dependencies and services" step for whatever the app
+needs (its dependencies, a database, seed data), and `.evidence.json` → `app`
+for how the agent starts the app itself. Keep the dependencies before the
+Browser step, so the browser matches the repo's own Playwright. The job needs gh 2.99+ for `--attach` and upgrades gh if the
 runner's copy is older.
 
 The gate itself only needs the built-in `GITHUB_TOKEN`. It reads its settings

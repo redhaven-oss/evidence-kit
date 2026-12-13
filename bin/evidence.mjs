@@ -49,7 +49,8 @@ Recording evidence (each adds one entry to .evidence/)
                                          New test fails on base, passes here
   run     --kind cli|api|migration|build|test --claim C [--expect-exit 0]
           [--expect-output RE] -- <command>  Transcript of a command
-  ui install [--with-deps]               Install Playwright + Chromium into .evidence/tools
+  ui install [--with-deps]               Install Chromium for the repo's own Playwright, or
+                                         Playwright + Chromium into .evidence/tools if it has none
   ui record --flow FILE --url URL --claim C [--name N] [--viewport 1440x900]
           [--storage-state FILE] [--accent #hex]
                                          Headless recording rendered by open-capture
@@ -181,7 +182,8 @@ const commands = {
       const root = repoRoot();
       const { loadPlaywright } = await import("../lib/ui.mjs");
       const pw = await loadPlaywright(root).catch((e) => ({ error: e.message }));
-      add("playwright", !pw.error, pw.error ?? pw.from);
+      if (pw.error) add("playwright", false, pw.error);
+      else add("playwright", pw.browser, pw.browser ? pw.from : `${pw.from}, but its Chromium is not installed (run evidence-kit ui install)`);
       add(CONFIG_FILE, fs.existsSync(path.join(root, CONFIG_FILE)), fs.existsSync(path.join(root, CONFIG_FILE)) ? "found" : "missing (run evidence-kit init)");
     } catch {
       add("git repository", false, "not inside a git repository");
@@ -332,8 +334,12 @@ const commands = {
     if (sub === "install") {
       const { values } = parse(rest, { "with-deps": { type: "boolean" }, version: { type: "string" } });
       const root = repoRoot();
-      const dir = ui.installPlaywright(root, { withDeps: values["with-deps"], version: values.version ?? "latest", log });
-      return out(`Playwright installed in ${dir}`);
+      const res = ui.installPlaywright(root, { withDeps: values["with-deps"], version: values.version ?? null, log });
+      return out(
+        res.mode === "repo"
+          ? `Chromium installed for the repo's ${res.pkg} ${res.version}`
+          : `Playwright ${res.version} and Chromium installed in ${res.dir}`,
+      );
     }
     if (sub === "record") {
       const { values } = parse(rest, {
