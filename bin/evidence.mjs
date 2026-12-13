@@ -25,6 +25,7 @@ import { fitVideo, isVideo } from "../lib/media.mjs";
 import { ensureOpenCapture, openCaptureDir, OPEN_CAPTURE_COMMIT } from "../lib/opencapture.mjs";
 import { attachSupport, postEvidence } from "../lib/post.mjs";
 import { regressionCheck } from "../lib/regress.mjs";
+import { entryWarnings } from "../lib/prose.mjs";
 import { renderManifest } from "../lib/render.mjs";
 import { captureTranscript } from "../lib/transcript.mjs";
 
@@ -62,7 +63,9 @@ Recording evidence (each adds one entry to .evidence/)
   none    --reason R                     Record that this change needs no evidence
 
 Managing entries
-  set <id> --status S [--reason R] [--notes N]
+  set <id> --status S [--reason R]... [--notes N]
+                                         What the evidence shows; give --reason once per
+                                         step for a numbered list
   remove <id>
   worktree base|head [--setup CMD]       Create a worktree (e.g. to run the base app)
   clean                                  Remove worktrees and this branch's evidence
@@ -133,7 +136,20 @@ function addEntry(ctx, entry, values) {
     { baseRef: ctx.baseRef, baseSha: ctx.baseSha },
   );
   log(`${saved.status} — ${saved.claim} [${saved.id}]`);
+  warnProse([saved]);
   return saved;
+}
+
+/** Print the writing-rule warnings for entries (references/writing.md). Never blocks. */
+function warnProse(entries) {
+  let any = false;
+  for (const e of entries) {
+    for (const w of entryWarnings(e)) {
+      log(`writing [${e.id}] ${w}`);
+      any = true;
+    }
+  }
+  if (any) log("The comment is for a reviewer who has not read the code. See skills/prove-pr/references/writing.md.");
 }
 
 const commands = {
@@ -378,7 +394,7 @@ const commands = {
           kind: "video",
           claim,
           status: "NOT-EVIDENCED",
-          reason: "recorded; review the preview frames, then mark PROVEN",
+          reason: "Recorded. Nobody has reviewed the video yet.",
           media: [{ path: result.video }],
           rerun: values.rerun ?? `evidence-kit ui record --flow ${path.relative(ctx.root, path.resolve(values.flow))} --url ${url ?? "<url>"} --claim "…"`,
           data: { flow: path.relative(ctx.root, path.resolve(values.flow)), url, duration_ms: result.durationMs, bytes: result.bytes, screenplay: result.screenplay },
@@ -434,7 +450,7 @@ const commands = {
       const merged = [...(existing?.media ?? []).filter((m) => !shots.some((s) => key(s) === key(m))), ...shots];
       const saved = addEntry(
         ctx,
-        { id, kind: "screenshots", claim, status: existing?.status === "PROVEN" ? "NOT-EVIDENCED" : existing?.status ?? "NOT-EVIDENCED", reason: "captured; review the images, then mark PROVEN", media: merged },
+        { id, kind: "screenshots", claim, status: existing?.status === "PROVEN" ? "NOT-EVIDENCED" : existing?.status ?? "NOT-EVIDENCED", reason: "Captured. Nobody has reviewed the screenshots yet.", media: merged },
         { ...values, id },
       );
       return out(values.json ? { id: saved.id, files: shots.map((s) => s.path) } : [`Saved ${shots.length} screenshot(s) to entry ${saved.id}:`, ...shots.map((s) => `  ${s.path}`), `Look at them, then: evidence-kit set ${saved.id} --status PROVEN --reason "…"`].join("\n"), values.json);
@@ -451,19 +467,21 @@ const commands = {
   },
 
   async set(argv) {
-    const { values, positionals } = parse(argv, { status: { type: "string" }, reason: { type: "string" } });
+    // Give --reason more than once for numbered steps ("What it shows: 1. … 2. …").
+    const { values, positionals } = parse(argv, { status: { type: "string" }, reason: { type: "string", multiple: true } });
     const root = repoRoot();
     const [id] = positionals;
     const manifest = loadManifest(root);
     const entry = manifest?.entries.find((e) => e.id === id);
     if (!entry) throw new Error(`No entry "${id}". Run evidence-kit status.`);
     if (values.status) entry.status = values.status;
-    if (values.reason) entry.reason = values.reason;
+    if (values.reason?.length) entry.reason = values.reason.join("\n");
     if (values.notes) entry.notes = values.notes;
     if (values.claim) entry.claim = values.claim;
     if (!["PROVEN", "FAILED", "NOT-EVIDENCED", "MEASURED", "SKIPPED"].includes(entry.status)) throw new Error(`Bad status ${entry.status}`);
     manifest.updated_at = new Date().toISOString();
     saveManifest(root, manifest);
+    warnProse([entry]);
     out(values.json ? entry : `[${entry.id}] ${entry.status}: ${entry.reason}`, values.json);
   },
 
@@ -507,6 +525,7 @@ const commands = {
     const root = repoRoot();
     const manifest = loadManifest(root);
     if (!manifest) throw new Error("No evidence recorded for this branch yet.");
+    warnProse(manifest.entries);
     const { markdown, attachments } = renderManifest(manifest, { root, currentHead: headSha(root) });
     if (values.out) {
       fs.writeFileSync(values.out, markdown);
@@ -526,7 +545,8 @@ const commands = {
       log(`warning: evidence was last updated at ${manifest.head.slice(0, 7)}, HEAD is ${head.slice(0, 7)}; entries from older commits are marked in the comment`);
     }
     manifest.head = head;
-    const pending = manifest.entries.filter((e) => ["video", "screenshots"].includes(e.kind) && e.status === "NOT-EVIDENCED" && /not reviewed|review the/.test(e.reason ?? ""));
+    const pending = manifest.entries.filter((e) => ["video", "screenshots"].includes(e.kind) && e.status === "NOT-EVIDENCED" && /not reviewed|review the|Nobody has reviewed/.test(e.reason ?? ""));
+    warnProse(manifest.entries);
     if (pending.length) log(`warning: ${pending.length} media entr${pending.length === 1 ? "y has" : "ies have"} not been reviewed (${pending.map((e) => e.id).join(", ")})`);
     const report = postEvidence({
       root,

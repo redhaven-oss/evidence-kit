@@ -129,7 +129,7 @@ test("check fails when the PR head moved on", () => {
   fs.writeFileSync(stateFile, JSON.stringify(s));
   const bad = ek(["check", "--pr", "1", "--repo", "o/r"]);
   assert.equal(bad.code, 1);
-  assert.match(bad.out, /^FAIL: evidence is for/);
+  assert.match(bad.out, /^FAIL: The evidence is for an older commit/);
 });
 
 test("check --set-status exits 0 on stale evidence and records a failure status", () => {
@@ -137,7 +137,7 @@ test("check --set-status exits 0 on stale evidence and records a failure status"
   const before = state().statuses.length;
   const res = ek(["check", "--pr", "1", "--repo", "o/r", "--set-status"]);
   assert.equal(res.code, 0, res.out + res.err);
-  assert.match(res.out, /^FAIL: evidence is for/);
+  assert.match(res.out, /^FAIL: The evidence is for an older commit/);
   const s = state();
   assert.equal(s.statuses.length, before + 1);
   assert.equal(s.statuses.at(-1).state, "failure");
@@ -148,6 +148,20 @@ test("check --set-status exits 1 when the status cannot be written", () => {
   const res = ek(["check", "--pr", "1", "--repo", "o/r", "--set-status"], { GH_SHIM_STATUS_FAIL: "1" });
   assert.equal(res.code, 1);
   assert.match(res.err, /could not set commit status/);
+});
+
+test("writing warnings never block, and several --reason flags become numbered steps", () => {
+  const wordy = "Running the command prints the sum of two and three, which is five, and it also exits cleanly; nothing else is printed at all.";
+  const r = ek(["run", "--kind", "cli", "--id", "wordy", "--claim", wordy, "--", "node", "-e", "console.log(5)"]);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /writing \[wordy\] claim: The claim joins facts with a semicolon/);
+  assert.match(r.err, /references\/writing\.md/);
+
+  const s = ek(["set", "wordy", "--claim", "The command prints 5.", "--reason", "The command prints 5.", "--reason", "It prints nothing else."]);
+  assert.equal(s.code, 0, s.err);
+  assert.doesNotMatch(s.err, /writing \[/);
+  const md = ek(["render"]).out;
+  assert.match(md, /### \d+\. The command prints 5\n\n\*\*What it shows\*\*\n\n1\. The command prints 5\.\n2\. It prints nothing else\./);
 });
 
 test("none clears other entries", () => {
