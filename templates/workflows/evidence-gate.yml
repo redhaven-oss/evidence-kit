@@ -1,9 +1,17 @@
 # Evidence gate: a PR passes only when current evidence has been posted to it.
 #
-# It sets a commit status named "evidence" on the PR's head commit. Make that
-# status required in branch protection. The job re-runs when a comment is
-# posted or edited, so the status flips to green as soon as the agent (or you)
-# runs `evidence-kit post`. Add the "no-evidence" label to skip a PR.
+# It sets a commit status named "evidence" on the PR's head commit. Require the
+# "evidence" status in a ruleset or branch protection, NOT this job
+# ("evidence-gate / gate"). The job runs on PR events and again whenever a
+# comment is posted or edited, and comment-triggered runs are not attached to
+# the PR's checks, so the job's own result would go stale. The status is
+# updated by every run, so it flips to green as soon as the agent (or you) runs
+# `evidence-kit post`. The job itself only fails if it cannot write the status.
+#
+# GitHub only lists a status as selectable for "required" after it has
+# reported at least once, so open one PR with this workflow first.
+#
+# Add the "no-evidence" label to a PR to skip the gate for it.
 #
 # The built-in GITHUB_TOKEN is enough here: the gate only reads comments and
 # writes a commit status. (Posting media needs a personal token; see README.)

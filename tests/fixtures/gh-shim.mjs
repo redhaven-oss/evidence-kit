@@ -2,6 +2,7 @@
 // A fake `gh` for tests. State lives in the JSON file at $GH_SHIM_STATE.
 // GH_SHIM_MODE=rewrite (default) rewrites ./name references like gh does;
 // GH_SHIM_MODE=append appends uploaded URLs instead, to exercise healing.
+// GH_SHIM_STATUS_FAIL=1 makes writing a commit status fail.
 import fs from "node:fs";
 
 const file = process.env.GH_SHIM_STATE;
@@ -61,6 +62,10 @@ if (a0 === "--version") {
   } else if (/pulls\/\d+$/.test(pathArg)) {
     console.log(JSON.stringify({ head: { sha: state.pr.head }, labels: state.pr.labels.map((name) => ({ name })), body: state.pr.body }));
   } else if (/statuses\//.test(pathArg)) {
+    if (process.env.GH_SHIM_STATUS_FAIL) {
+      console.error("HTTP 403: Resource not accessible by integration");
+      process.exit(1);
+    }
     state.statuses.push(Object.fromEntries(all("-f").map((kv) => kv.split(/=(.*)/s).slice(0, 2))));
   }
 }

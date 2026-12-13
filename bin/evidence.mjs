@@ -72,7 +72,11 @@ Publishing
                                          Post or refresh the Evidence on the PR
   check [--pr N] [--repo O/R] [--set-status]
                                          CI gate: fail unless current evidence is posted
-  init [--ci] [--force]                  Add .evidence.json, .gitignore entry, CI gate
+                                         (with --set-status the "evidence" status carries
+                                         the result; exits 1 only if it cannot be set)
+  init [--ci] [--with-agent] [--force]   Add .evidence.json, .gitignore entry, .claude/settings.json
+                                         (enables the plugin), the rule in AGENTS.md; --ci adds the
+                                         gate workflow, --with-agent the agent workflow
 
 Common options: --base BRANCH (default from .evidence.json, else main), --files a,b
 (the files a claim covers, used for staleness), --id ID, --rerun CMD, --json`;
@@ -553,12 +557,20 @@ const commands = {
     const result = checkPr({ slug, pr, gate: config.gate, setStatus: values["set-status"], cwd: root ?? process.cwd() });
     if (values.json) out(result, true);
     else out(`${result.ok ? "PASS" : "FAIL"}: ${result.reason}${result.url ? ` (${result.url})` : ""}`);
-    if (result.status_error) log(`warning: could not set commit status: ${result.status_error}`);
-    if (!result.ok) process.exitCode = 1;
+    // With --set-status the commit status is the gate, so the job itself only
+    // fails when the status could not be written. Otherwise the first run on a
+    // new PR (before evidence is posted) would leave a red job that the later
+    // issue_comment run, which is not attached to the PR, can never clear.
+    if (values["set-status"]) {
+      if (result.status_error) {
+        log(`error: could not set commit status: ${result.status_error}`);
+        process.exitCode = 1;
+      }
+    } else if (!result.ok) process.exitCode = 1;
   },
 
   async init(argv) {
-    const { values } = parse(argv, { ci: { type: "boolean" }, force: { type: "boolean" } });
+    const { values } = parse(argv, { ci: { type: "boolean" }, "with-agent": { type: "boolean" }, force: { type: "boolean" } });
     const root = repoRoot();
     const done = [];
     const cfg = path.join(root, CONFIG_FILE);
@@ -572,18 +584,83 @@ const commands = {
       fs.appendFileSync(gi, `${current && !current.endsWith("\n") ? "\n" : ""}.evidence/\n`);
       done.push("added .evidence/ to .gitignore");
     }
-    if (values.ci) {
-      const dest = path.join(root, ".github", "workflows", "evidence-gate.yml");
+    done.push(...initClaudeSettings(root, values.force));
+    done.push(...initAgentsMd(root, values.force));
+    const workflows = [];
+    if (values.ci) workflows.push("evidence-gate.yml");
+    if (values["with-agent"]) workflows.push("evidence-agent.yml");
+    for (const name of workflows) {
+      const rel = path.join(".github", "workflows", name);
+      const dest = path.join(root, rel);
       if (!fs.existsSync(dest) || values.force) {
         fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.copyFileSync(path.join(KIT_ROOT, "templates", "workflows", "evidence-gate.yml"), dest);
-        done.push("wrote .github/workflows/evidence-gate.yml");
+        fs.copyFileSync(path.join(KIT_ROOT, "templates", "workflows", name), dest);
+        done.push(`wrote ${rel}`);
       }
     }
-    done.push(`add the rule in ${path.join(KIT_ROOT, "templates", "CLAUDE.md.snippet")} to the repo's CLAUDE.md or AGENTS.md`);
+    if (values["with-agent"]) done.push("evidence-agent.yml needs the ANTHROPIC_API_KEY and EVIDENCE_GH_TOKEN secrets (see its header)");
+    if (!fs.existsSync(path.join(root, "CLAUDE.md"))) done.push("Claude Code reads CLAUDE.md, not AGENTS.md: if you add a CLAUDE.md, put `@AGENTS.md` in it");
     out(done.map((d) => `- ${d}`).join("\n"));
   },
 };
+
+const MARKETPLACE = { name: "evidence-kit", repo: "therecluse26/evidence-kit" };
+const PLUGIN_ID = "evidence-kit@evidence-kit";
+const RULE_START = "<!-- evidence-kit:rule:start -->";
+const RULE_END = "<!-- evidence-kit:rule:end -->";
+
+/** Enable the plugin for everyone who opens the repo in Claude Code, merging into existing settings. */
+function initClaudeSettings(root, force) {
+  const rel = path.join(".claude", "settings.json");
+  const file = path.join(root, rel);
+  let settings = {};
+  if (fs.existsSync(file)) {
+    try {
+      settings = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch (err) {
+      return [`left ${rel} alone: it is not valid JSON (${err.message}); add extraKnownMarketplaces and enabledPlugins by hand`];
+    }
+    if (typeof settings !== "object" || settings === null || Array.isArray(settings)) {
+      return [`left ${rel} alone: it is not a JSON object`];
+    }
+  }
+  const before = JSON.stringify(settings);
+  const markets = (settings.extraKnownMarketplaces ??= {});
+  if (!markets[MARKETPLACE.name] || force) markets[MARKETPLACE.name] = { source: { source: "github", repo: MARKETPLACE.repo } };
+  const enabled = (settings.enabledPlugins ??= {});
+  // An explicit false is someone's decision; only --force overrides it.
+  if (enabled[PLUGIN_ID] === undefined || force) enabled[PLUGIN_ID] = true;
+  if (JSON.stringify(settings) === before) {
+    return enabled[PLUGIN_ID] === false ? [`${rel} disables ${PLUGIN_ID}; left as is (use --force to enable it)`] : [];
+  }
+  const existed = fs.existsSync(file);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2) + "\n");
+  return [`${existed ? "updated" : "wrote"} ${rel} (enables the ${PLUGIN_ID} plugin from ${MARKETPLACE.repo})`];
+}
+
+/** Add the evidence rule to AGENTS.md so agents other than Claude Code follow it too. */
+function initAgentsMd(root, force) {
+  const file = path.join(root, "AGENTS.md");
+  const rule = fs.readFileSync(path.join(KIT_ROOT, "templates", "CLAUDE.md.snippet"), "utf8").trim();
+  const section = `${RULE_START}\n${rule}\n${RULE_END}`;
+  if (!fs.existsSync(file)) {
+    fs.writeFileSync(file, `# AGENTS.md\n\n${section}\n`);
+    return ["wrote AGENTS.md with the pull request evidence rule"];
+  }
+  const text = fs.readFileSync(file, "utf8");
+  const s = text.indexOf(RULE_START);
+  const e = text.indexOf(RULE_END);
+  if (s !== -1 && e > s) {
+    if (!force) return [];
+    const next = text.slice(0, s) + section + text.slice(e + RULE_END.length);
+    if (next === text) return [];
+    fs.writeFileSync(file, next);
+    return ["replaced the evidence rule in AGENTS.md"];
+  }
+  fs.writeFileSync(file, `${text.replace(/\s*$/, "")}\n\n${section}\n`);
+  return ["added the pull request evidence rule to AGENTS.md"];
+}
 
 async function main() {
   const [cmd, ...argv] = process.argv.slice(2);

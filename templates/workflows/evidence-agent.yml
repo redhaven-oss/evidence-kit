@@ -1,18 +1,24 @@
 # Example: let a headless Claude Code agent record and post evidence on every
-# PR, with no human in the loop. Adapt the app/database steps to your stack.
+# PR, with no human in the loop. Adapt the "Start services" step and
+# .evidence.json → app to your stack.
 #
 # Secrets:
 #   ANTHROPIC_API_KEY     for Claude Code
-#   EVIDENCE_GH_TOKEN     a personal access token (classic or fine-grained) with
-#                         write access to this repo's pull requests and contents.
-#                         GitHub's attachment upload rejects the Actions
-#                         GITHUB_TOKEN, so inline videos need a personal token —
-#                         ideally one belonging to a dedicated bot account.
+#   EVIDENCE_GH_TOKEN     a personal access token (classic, or fine-grained with
+#                         Contents, Pull requests and Issues read/write on this
+#                         repo), ideally from a dedicated bot account added as a
+#                         collaborator with Write access. GitHub's attachment
+#                         upload rejects the Actions GITHUB_TOKEN and other App
+#                         installation tokens, so inline videos and images need
+#                         a personal token.
+#
+# Requires gh 2.99+ for `gh pr comment --attach`; the Tools step upgrades gh if
+# the runner's copy is older.
 name: evidence-agent
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: evidence-agent-${{ github.event.pull_request.number }}
@@ -20,8 +26,10 @@ concurrency:
 
 jobs:
   evidence:
-    # Never run with secrets on PRs from forks.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Never run with secrets on PRs from forks, and wait until a draft is ready.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -37,16 +45,35 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
+          # gh 2.99+ is needed for --attach (inline video and image upload).
+          if ! printf '2.99.0\n%s\n' "$(gh --version | head -1 | awk '{print $3}')" | sort -V -C; then
+            echo "gh is older than 2.99; installing the current release from cli.github.com"
+            curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+              | sudo dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg
+            echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+              | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+            sudo apt-get update && sudo apt-get install -y gh
+          fi
           gh --version
           npm install -g @anthropic-ai/claude-code
           git clone --depth 1 https://github.com/therecluse26/evidence-kit "$RUNNER_TEMP/evidence-kit"
-          echo "$RUNNER_TEMP/evidence-kit/bin" >> "$GITHUB_PATH"
-          ln -s "$RUNNER_TEMP/evidence-kit/bin/evidence.mjs" "$RUNNER_TEMP/evidence-kit/bin/evidence-kit"
+          npm install -g "$RUNNER_TEMP/evidence-kit"
+          evidence-kit --version
 
       # Only needed for repos with UI changes. Playwright's own install script
       # pulls Chromium and its system libraries.
       - name: Browser
         run: evidence-kit ui install --with-deps
+
+      # Start whatever the app needs before the agent records evidence: a
+      # database, a cache, seed data, test users. The agent starts the app
+      # itself from .evidence.json → app.start. Delete this step if the app
+      # needs nothing.
+      # - name: Start services
+      #   run: |
+      #     docker compose up -d db redis
+      #     npm ci
+      #     npm run db:migrate && npm run db:seed
 
       - name: Record and post evidence
         env:
@@ -56,12 +83,17 @@ jobs:
         run: |
           git config user.name "evidence-bot"
           git config user.email "evidence-bot@users.noreply.github.com"
+          # The prompt goes first: --allowedTools takes several values and would
+          # swallow a prompt placed after it. acceptEdits auto-approves file
+          # edits; "Bash" in --allowedTools lets every shell command run, which
+          # is acceptable here because fork PRs never reach this job. Narrow it
+          # (e.g. "Bash(evidence-kit *),Bash(git *),Bash(npm *)") if you prefer.
           claude -p \
-            --plugin-dir "$RUNNER_TEMP/evidence-kit" \
-            --permission-mode acceptEdits \
-            --allowedTools "Bash,Read,Write,Edit,Glob,Grep" \
             "You are running unattended in CI for PR #${{ github.event.pull_request.number }}. \
              Follow the evidence-kit:prove-pr skill end to end for this branch against \
              ${{ github.event.pull_request.base.ref }}: classify, record evidence, review \
              every artifact yourself, then run evidence-kit post --pr ${{ github.event.pull_request.number }}. \
-             Do not push commits. Do not ask questions; decide and note your decisions in the evidence."
+             Do not push commits. Do not ask questions; decide and note your decisions in the evidence." \
+            --plugin-dir "$RUNNER_TEMP/evidence-kit" \
+            --permission-mode acceptEdits \
+            --allowedTools "Bash,Read,Write,Edit,Glob,Grep"

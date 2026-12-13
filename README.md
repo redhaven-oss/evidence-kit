@@ -47,16 +47,34 @@ or use the repo's own Playwright). `evidence-kit doctor` checks all of it.
 ## Set up a repository
 
 ```bash
-evidence-kit init --ci
+evidence-kit init --ci                # add --with-agent for the unattended agent workflow
 ```
 
-This writes `.evidence.json`, adds `.evidence/` to `.gitignore`, and installs
-`.github/workflows/evidence-gate.yml`. Then:
+This writes, without overwriting anything already there (`--force` does):
+
+- `.evidence.json`, and `.evidence/` in `.gitignore`;
+- `.claude/settings.json` with `extraKnownMarketplaces` and `enabledPlugins`,
+  so Claude Code offers to install the plugin for everyone who opens the repo
+  (merged into an existing file; an explicit `false` for the plugin is kept);
+- the pull request evidence rule (`templates/CLAUDE.md.snippet`) in a marked
+  section of `AGENTS.md`, so other agents follow it too. Claude Code reads
+  `CLAUDE.md`: put `@AGENTS.md` in it, or paste the snippet there;
+- with `--ci`, `.github/workflows/evidence-gate.yml`; with `--with-agent`,
+  `.github/workflows/evidence-agent.yml`.
+
+Then:
 
 1. Edit `.evidence.json`: base branch, `setup` (e.g. `npm ci`), `test`
    command, how to start the app for UI evidence, and any named benchmarks.
-2. Add `templates/CLAUDE.md.snippet` to the repo's `CLAUDE.md` or `AGENTS.md`.
-3. In branch protection, require the `evidence` status.
+2. Commit it all to the default branch. The gate reads its settings from the
+   default branch's `.evidence.json`.
+3. Create the `no-evidence` label (`gh label create no-evidence`), used to
+   skip the gate on a PR.
+4. Once the gate has run on one PR, require the `evidence` status in a ruleset
+   or branch protection. Require the status, not the `evidence-gate / gate`
+   job: the job passes whenever it could write the status, and the status is
+   what flips to green when evidence is posted. GitHub only lists a status as
+   selectable after it has reported once.
 
 A repo with `.evidence.json` is opted in: the plugin's hook blocks
 `gh pr create` until the branch has evidence for its current commit.
@@ -98,16 +116,24 @@ export default async function flow(page, h) {
 
 ## Running unattended
 
-`templates/workflows/evidence-agent.yml` is an example job that runs Claude Code
-headless on each PR with this plugin, records the evidence and posts it.
+`templates/workflows/evidence-agent.yml` (installed by `init --with-agent`) is
+an example job that runs Claude Code headless on each non-draft PR with this
+plugin, records the evidence and posts it. It needs two secrets:
 
-The one hard requirement is the token used for posting. GitHub's attachment
-upload accepts OAuth logins and personal access tokens (classic or
-fine-grained) and rejects the Actions `GITHUB_TOKEN` and other GitHub App
-installation tokens. Give the agent a personal access token, ideally from a
-dedicated bot account with write access to only the repos it works on, as
-`GH_TOKEN`. With a token that cannot attach, `post` still posts all text
-evidence and marks the media as not attached.
+- `ANTHROPIC_API_KEY` for Claude Code.
+- `EVIDENCE_GH_TOKEN`, a personal access token used for posting. GitHub's
+  attachment upload accepts OAuth logins and personal access tokens (classic
+  or fine-grained) and rejects the Actions `GITHUB_TOKEN` and other GitHub App
+  installation tokens. Ideally the token belongs to a dedicated bot account
+  added to the repo as a collaborator with Write access. A fine-grained token
+  needs Contents, Pull requests and Issues read/write on the repo. With a
+  token that cannot attach, `post` still posts all text evidence and marks the
+  media as not attached.
+
+Adapt its commented "Start services" step for whatever the app needs (a
+database, seed data), and `.evidence.json` → `app` for how the agent starts the
+app itself. The job needs gh 2.99+ for `--attach` and upgrades gh if the
+runner's copy is older.
 
 The gate itself only needs the built-in `GITHUB_TOKEN`. It reads its settings
 from the default branch's `.evidence.json`, so a PR cannot loosen its own gate.
@@ -130,7 +156,7 @@ bin/              evidence-kit CLI, open-capture MCP launcher
 lib/              capture, benchmark, regression, rendering, posting, gate
 hooks/            session note, gh pr create gate, post-push reminder
 skills/prove-pr/  the agent workflow and per-kind references
-templates/        .evidence.json, CLAUDE.md snippet, flow example, workflows
+templates/        .evidence.json, agent rule snippet, flow example, workflows
 tests/            node --test suites (npm test)
 ```
 

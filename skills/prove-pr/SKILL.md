@@ -125,8 +125,8 @@ so there is always exactly one. `--dry-run` prints the markdown without posting.
 If it warns that media could not be attached, read `references/posting.md`.
 
 After every later push to the PR, re-record the evidence the new commits
-affect and run `evidence-kit post` again. The evidence gate in CI fails when
-the posted evidence is for an older commit.
+affect and run `evidence-kit post` again. The evidence gate in CI sets the
+`evidence` status to failure when the posted evidence is for an older commit.
 
 ## 5. Report
 
