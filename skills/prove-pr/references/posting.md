@@ -50,6 +50,12 @@ It sets a commit status named `evidence` on the PR head:
 - success — current evidence with no FAILED claims, a `none` entry, or the
   `no-evidence` label on the PR.
 
-Make `evidence` a required status check in branch protection. The gate needs
-only the built-in token. It reads its settings from the default branch's
+Require the `evidence` status in a ruleset or branch protection, not the
+`evidence-gate / gate` job. The job runs again on every PR comment, and those
+comment-triggered runs are not attached to the PR, so the first run's result
+(before any evidence was posted) would stay on the PR. With `--set-status` the
+job exits 0 whatever the verdict and fails only if it could not write the
+status; the status is what changes. GitHub lets you pick `evidence` as a
+required check only after it has reported once, so let the gate run on one PR
+first. The gate needs only the built-in token. It reads its settings from the default branch's
 `.evidence.json`, so a PR cannot loosen its own gate.

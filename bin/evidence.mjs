@@ -72,6 +72,8 @@ Publishing
                                          Post or refresh the Evidence on the PR
   check [--pr N] [--repo O/R] [--set-status]
                                          CI gate: fail unless current evidence is posted
+                                         (with --set-status the "evidence" status carries
+                                         the result; exits 1 only if it cannot be set)
   init [--ci] [--force]                  Add .evidence.json, .gitignore entry, CI gate
 
 Common options: --base BRANCH (default from .evidence.json, else main), --files a,b
@@ -553,8 +555,16 @@ const commands = {
     const result = checkPr({ slug, pr, gate: config.gate, setStatus: values["set-status"], cwd: root ?? process.cwd() });
     if (values.json) out(result, true);
     else out(`${result.ok ? "PASS" : "FAIL"}: ${result.reason}${result.url ? ` (${result.url})` : ""}`);
-    if (result.status_error) log(`warning: could not set commit status: ${result.status_error}`);
-    if (!result.ok) process.exitCode = 1;
+    // With --set-status the commit status is the gate, so the job itself only
+    // fails when the status could not be written. Otherwise the first run on a
+    // new PR (before evidence is posted) would leave a red job that the later
+    // issue_comment run, which is not attached to the PR, can never clear.
+    if (values["set-status"]) {
+      if (result.status_error) {
+        log(`error: could not set commit status: ${result.status_error}`);
+        process.exitCode = 1;
+      }
+    } else if (!result.ok) process.exitCode = 1;
   },
 
   async init(argv) {

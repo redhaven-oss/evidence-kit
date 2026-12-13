@@ -132,6 +132,24 @@ test("check fails when the PR head moved on", () => {
   assert.match(bad.out, /^FAIL: evidence is for/);
 });
 
+test("check --set-status exits 0 on stale evidence and records a failure status", () => {
+  // Continues from the previous test: the PR head no longer matches the evidence.
+  const before = state().statuses.length;
+  const res = ek(["check", "--pr", "1", "--repo", "o/r", "--set-status"]);
+  assert.equal(res.code, 0, res.out + res.err);
+  assert.match(res.out, /^FAIL: evidence is for/);
+  const s = state();
+  assert.equal(s.statuses.length, before + 1);
+  assert.equal(s.statuses.at(-1).state, "failure");
+  assert.equal(s.statuses.at(-1).context, "evidence");
+});
+
+test("check --set-status exits 1 when the status cannot be written", () => {
+  const res = ek(["check", "--pr", "1", "--repo", "o/r", "--set-status"], { GH_SHIM_STATUS_FAIL: "1" });
+  assert.equal(res.code, 1);
+  assert.match(res.err, /could not set commit status/);
+});
+
 test("none clears other entries", () => {
   const n = ek(["none", "--reason", "Docs only"]);
   assert.equal(n.code, 0, n.err);
