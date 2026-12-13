@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "open-capture": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bin/open-capture-mcp.mjs"]
+    }
+  }
+}

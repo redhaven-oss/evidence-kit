@@ -1,0 +1,67 @@
+# Example: let a headless Claude Code agent record and post evidence on every
+# PR, with no human in the loop. Adapt the app/database steps to your stack.
+#
+# Secrets:
+#   ANTHROPIC_API_KEY     for Claude Code
+#   EVIDENCE_GH_TOKEN     a personal access token (classic or fine-grained) with
+#                         write access to this repo's pull requests and contents.
+#                         GitHub's attachment upload rejects the Actions
+#                         GITHUB_TOKEN, so inline videos need a personal token —
+#                         ideally one belonging to a dedicated bot account.
+name: evidence-agent
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: evidence-agent-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  evidence:
+    # Never run with secrets on PRs from forks.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          gh --version
+          npm install -g @anthropic-ai/claude-code
+          git clone --depth 1 https://github.com/therecluse26/evidence-kit "$RUNNER_TEMP/evidence-kit"
+          echo "$RUNNER_TEMP/evidence-kit/bin" >> "$GITHUB_PATH"
+          ln -s "$RUNNER_TEMP/evidence-kit/bin/evidence.mjs" "$RUNNER_TEMP/evidence-kit/bin/evidence-kit"
+
+      # Only needed for repos with UI changes. Playwright's own install script
+      # pulls Chromium and its system libraries.
+      - name: Browser
+        run: evidence-kit ui install --with-deps
+
+      - name: Record and post evidence
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ secrets.EVIDENCE_GH_TOKEN }}
+          CI: "true"
+        run: |
+          git config user.name "evidence-bot"
+          git config user.email "evidence-bot@users.noreply.github.com"
+          claude -p \
+            --plugin-dir "$RUNNER_TEMP/evidence-kit" \
+            --permission-mode acceptEdits \
+            --allowedTools "Bash,Read,Write,Edit,Glob,Grep" \
+            "You are running unattended in CI for PR #${{ github.event.pull_request.number }}. \
+             Follow the evidence-kit:prove-pr skill end to end for this branch against \
+             ${{ github.event.pull_request.base.ref }}: classify, record evidence, review \
+             every artifact yourself, then run evidence-kit post --pr ${{ github.event.pull_request.number }}. \
+             Do not push commits. Do not ask questions; decide and note your decisions in the evidence."

@@ -1,0 +1,13 @@
+{
+  "name": "evidence-kit",
+  "owner": {
+    "name": "Brad"
+  },
+  "plugins": [
+    {
+      "name": "evidence-kit",
+      "source": "./",
+      "description": "Attach review-ready evidence (videos, A/B benchmarks, fail-before/pass-after tests, transcripts) to every pull request, unattended."
+    }
+  ]
+}

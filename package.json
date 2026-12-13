@@ -1,0 +1,27 @@
+{
+  "name": "evidence-kit",
+  "version": "0.1.0",
+  "description": "Attach review-ready evidence to every pull request: demo videos, A/B benchmarks, fail-before/pass-after tests and transcripts.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "evidence-kit": "./bin/evidence.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "hooks/",
+    "skills/",
+    "templates/",
+    ".claude-plugin/",
+    ".mcp.json",
+    "README.md",
+    "LICENSE"
+  ]
+}

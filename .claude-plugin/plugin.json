@@ -1,0 +1,19 @@
+{
+  "name": "evidence-kit",
+  "version": "0.1.0",
+  "description": "Attach review-ready evidence to every pull request, unattended: inline demo videos for UI changes (via open-capture), A/B benchmarks for performance work, fail-before/pass-after runs for bug fixes, and transcripts for CLI, API and migration changes. Posts one updatable Evidence comment and ships a CI gate.",
+  "author": {
+    "name": "Brad"
+  },
+  "license": "MIT",
+  "keywords": [
+    "pull-request",
+    "evidence",
+    "proof",
+    "code-review",
+    "demo-video",
+    "benchmark",
+    "regression-test",
+    "ci"
+  ]
+}

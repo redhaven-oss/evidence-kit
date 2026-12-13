@@ -1,0 +1,146 @@
+---
+name: prove-pr
+description: >-
+  Record and post review-ready evidence on a pull request, unattended: a demo
+  video or screenshots for UI changes, an A/B benchmark for performance work, a
+  fail-on-base/pass-here test for bug fixes, and transcripts for CLI, API,
+  migration and build changes. Use before opening or updating any PR, after
+  pushing new commits to an open PR, or when asked to prove, verify, demo or
+  attach evidence for a change.
+---
+
+# Prove a pull request
+
+Reviewers should be able to see that a change works without checking out the
+branch. Your job is to produce that evidence, check it yourself, and post it on
+the PR as one `## Evidence` comment. No human approves the artifacts, so you
+are the reviewer of your own evidence: be strict.
+
+The CLI is `evidence-kit` (the session-start note gives its full path; use
+that if `evidence-kit` is not on PATH). Every recording command adds one entry
+to `.evidence/` (gitignored) for the current branch. `evidence-kit post`
+renders all entries and posts them.
+
+## 0. Preconditions
+
+- Commit your work first. Every command compares committed HEAD against the
+  merge-base with the base branch, and runs the base side in a separate git
+  worktree. Uncommitted changes are invisible to it.
+- Make sure the base branch is fetched: `git fetch origin <base>`.
+- `evidence-kit doctor` lists what is installed. Video needs ffmpeg and
+  Playwright (`evidence-kit ui install`, add `--with-deps` on a fresh Linux CI
+  runner). Posting media needs gh 2.99+ logged in with a personal token, not
+  the Actions `GITHUB_TOKEN` (see `references/posting.md`).
+- Read `.evidence.json` if it exists: base branch, setup and test commands,
+  how to start the app, configured benchmarks.
+
+## 1. Decide what to prove
+
+Run `evidence-kit classify`. It reads the diff and commit messages and suggests
+kinds of evidence. Treat it as a starting point, then write **1 to 5 claims**.
+A claim is one sentence a stranger could check, naming the input and the
+observable result:
+
+- Good: "Choosing Archived in the Status filter shows only archived projects."
+- Good: "Exporting 100k rows is at least 30% faster than on main."
+- Good: "An empty CSV no longer crashes the importer (issue #412)."
+- Bad: "Filters work." "It's faster." "No regressions."
+
+Pick the evidence that proves each claim most directly:
+
+| Change | Evidence | Command | Reference |
+|---|---|---|---|
+| UI behavior or flow | Headless demo video | `evidence-kit ui record` | `references/ui.md` |
+| Visual / layout / responsive | Screenshots, before/after or per width | `evidence-kit ui shots` | `references/ui.md` |
+| Performance | A/B benchmark, base vs. this branch | `evidence-kit bench` | `references/benchmark.md` |
+| Refactor of hot code | A/B benchmark with `--expect same` | `evidence-kit bench` | `references/benchmark.md` |
+| Bug fix | New test fails on base, passes here | `evidence-kit regress` | `references/regression.md` |
+| CLI behavior | Command, output, exit code | `evidence-kit run --kind cli` | `references/transcripts.md` |
+| API behavior | Request and response | `evidence-kit run --kind api` | `references/transcripts.md` |
+| Migration | Up/down output, schema diff | `evidence-kit run --kind migration` | `references/transcripts.md` |
+| Dependencies / build | Build and tests pass, size diff | `evidence-kit run --kind build` | `references/transcripts.md` |
+| Docs, comments, formatting only | Nothing | `evidence-kit none --reason "…"` | — |
+
+Read only the references you need. One primary artifact per claim; do not
+record a tour of the app with no claim attached.
+
+## 2. Record
+
+Run the commands from the table. Pass `--claim` (the sentence) and `--files`
+(the source files the claim covers; this is how later pushes mark evidence as
+stale). Each command prints its status.
+
+Statuses mean:
+
+- **PROVEN** — the artifact visibly shows the claim is true.
+- **FAILED** — the run executed and the claim is false, or the product errored.
+- **NOT-EVIDENCED** — nothing you could run shows it (with the reason why).
+- **MEASURED** — a benchmark with no pass/fail expectation; numbers only.
+- **SKIPPED** — no evidence needed (`evidence-kit none`).
+
+Benchmarks, regression checks and transcripts set their status from the run.
+Videos and screenshots start as NOT-EVIDENCED until you review them (step 3).
+
+## 3. Review your own evidence
+
+This replaces human approval, so do it every time:
+
+- **Video:** `ui record` prints preview frames. Open each PNG with the Read
+  tool. Confirm the frames show the claimed state, captions are legible, the
+  app shows no error toasts or blank screens, and anything sensitive is
+  covered by a redaction. Then
+  `evidence-kit set <id> --status PROVEN --reason "<what the frames show>"`.
+  If something is wrong, fix the flow and record again.
+- **Screenshots:** open every image the same way before marking PROVEN.
+- **Transcripts:** read the output. A zero exit code with output that does not
+  show the claim is NOT-EVIDENCED, not PROVEN. Masking runs automatically, but
+  scan for anything it missed (real emails, customer names, internal hosts).
+- **Benchmarks:** check the runs are believable (no failed runs, spread not
+  enormous). If p is high, add runs rather than claiming a win.
+
+Honesty rules:
+
+- Never mark PROVEN unless the artifact itself shows the claim.
+- A FAILED or flaky result is the result. Do not delete it and re-run until it
+  is green. You may re-run once after fixing the harness (server not up, wrong
+  port, missing browser) and must say so with `--notes`.
+- If the product is wrong, either fix the product and record again, or leave
+  the claim FAILED. Never reword a claim to match whatever passed.
+- Use fixture accounts and fake data only. Never record production, real
+  customer data, or real secrets.
+
+## 4. Post
+
+Open the PR if it does not exist yet (`gh pr create …`; in repos with
+`.evidence.json` a hook blocks this until evidence exists for HEAD). Then:
+
+```bash
+evidence-kit post            # uses the PR for the current branch
+evidence-kit post --pr 123   # or name it
+```
+
+It uploads videos and screenshots inline with `gh --attach`, puts transcripts
+and benchmark tables in the comment, and deletes the previous evidence comment
+so there is always exactly one. `--dry-run` prints the markdown without posting.
+If it warns that media could not be attached, read `references/posting.md`.
+
+After every later push to the PR, re-record the evidence the new commits
+affect and run `evidence-kit post` again. The evidence gate in CI fails when
+the posted evidence is for an older commit.
+
+## 5. Report
+
+End with: the PR URL, one line per claim with its status, and anything you
+could not prove and why. Do not paste the whole evidence comment back.
+
+## When running unattended (CI, software factory)
+
+- Do not ask questions. Take the most reasonable reading, and record decisions
+  in `--notes` on the relevant entry so the reviewer sees them.
+- If the app cannot start in this environment, do not fake UI evidence: record
+  what you can (tests, transcripts, benchmarks) and mark the UI claim
+  NOT-EVIDENCED with the blocker as the reason.
+- A CI runner is thrown away after the job, so record every claim for the
+  current HEAD in one run. Locally, keep `.evidence/` between pushes: entries
+  from earlier commits are reused, and marked in the comment when later
+  commits touched the files they cover.

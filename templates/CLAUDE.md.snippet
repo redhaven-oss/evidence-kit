@@ -1,0 +1,14 @@
+## Pull request evidence
+
+Every pull request in this repository carries evidence that the change works.
+Before you open or update a PR, follow the `evidence-kit:prove-pr` skill:
+
+1. Commit your work, then run `evidence-kit classify` to see what kind of evidence the diff calls for.
+2. Record it: a headless demo video or screenshots for UI changes, an A/B benchmark for performance work,
+   a fail-on-base / pass-here test for bug fixes, transcripts for CLI, API and migration changes.
+3. Check every artifact yourself before marking it PROVEN. Never mark a claim PROVEN that the artifact
+   does not visibly show.
+4. Open the PR, then run `evidence-kit post`. After every later push, refresh the evidence and post again.
+
+If a change needs no evidence (docs, comments, formatting), run `evidence-kit none --reason "<why>"`.
+Use only fixture accounts and fake data in recordings; never real customer data or real secrets.

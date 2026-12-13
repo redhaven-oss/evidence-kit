@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// A fake `gh` for tests. State lives in the JSON file at $GH_SHIM_STATE.
+// GH_SHIM_MODE=rewrite (default) rewrites ./name references like gh does;
+// GH_SHIM_MODE=append appends uploaded URLs instead, to exercise healing.
+import fs from "node:fs";
+
+const file = process.env.GH_SHIM_STATE;
+const state = JSON.parse(fs.readFileSync(file, "utf8"));
+const save = () => fs.writeFileSync(file, JSON.stringify(state, null, 2));
+const args = process.argv.slice(2);
+const flag = (name) => {
+  const i = args.indexOf(name);
+  return i === -1 ? null : args[i + 1];
+};
+const all = (name) => args.flatMap((a, i) => (a === name ? [args[i + 1]] : []));
+state.calls.push(args);
+
+function upload(body) {
+  const mode = process.env.GH_SHIM_MODE ?? "rewrite";
+  let out = body;
+  for (const p of all("--attach")) {
+    const name = p.split("/").pop();
+    const url = `https://github.com/user-attachments/assets/${String(++state.uploads).padStart(8, "0")}-aaaa-bbbb-cccc-000000000000`;
+    if (mode === "rewrite" && out.includes(`./${name}`)) out = out.split(`./${name}`).join(url);
+    else out += `\n${url}\n`;
+  }
+  return out;
+}
+
+const [a0, a1] = args;
+if (a0 === "--version") {
+  console.log(`gh version ${process.env.GH_SHIM_VERSION ?? "2.99.1"} (2026-09-01)`);
+} else if (a0 === "auth") {
+  console.log("Logged in");
+} else if (a0 === "repo" && a1 === "view") {
+  console.log("o/r");
+} else if (a0 === "pr" && a1 === "view") {
+  if (args.includes("body")) console.log(state.pr.body);
+  else console.log(JSON.stringify({ number: state.pr.number, headRefOid: state.pr.head, url: "https://github.com/o/r/pull/1" }));
+} else if (a0 === "pr" && a1 === "comment") {
+  const body = upload(fs.readFileSync(flag("--body-file"), "utf8"));
+  const id = ++state.nextId;
+  state.comments.push({ id, login: "bot", body, created_at: new Date(Date.now() + id).toISOString() });
+  save();
+  console.log(`https://github.com/o/r/pull/1#issuecomment-${id}`);
+  process.exit(0);
+} else if (a0 === "pr" && a1 === "edit") {
+  state.pr.body = upload(fs.readFileSync(flag("--body-file"), "utf8"));
+} else if (a0 === "api") {
+  const method = flag("-X") ?? "GET";
+  const pathArg = args.find((x, i) => i > 0 && x.startsWith("repos/")) ?? args[1];
+  if (pathArg === "user") console.log("bot");
+  else if (/issues\/\d+\/comments$/.test(pathArg)) {
+    for (const c of state.comments) console.log(JSON.stringify({ id: c.id, login: c.login, body: c.body, html_url: `u#${c.id}`, created_at: c.created_at }));
+  } else if (/issues\/comments\/(\d+)$/.test(pathArg)) {
+    const id = Number(pathArg.match(/(\d+)$/)[1]);
+    const c = state.comments.find((x) => x.id === id);
+    if (method === "DELETE") state.comments = state.comments.filter((x) => x.id !== id);
+    else if (method === "PATCH") c.body = fs.readFileSync(flag("-F").replace(/^body=@/, ""), "utf8");
+    else console.log(c.body);
+  } else if (/pulls\/\d+$/.test(pathArg)) {
+    console.log(JSON.stringify({ head: { sha: state.pr.head }, labels: state.pr.labels.map((name) => ({ name })), body: state.pr.body }));
+  } else if (/statuses\//.test(pathArg)) {
+    state.statuses.push(Object.fromEntries(all("-f").map((kv) => kv.split(/=(.*)/s).slice(0, 2))));
+  }
+}
+save();
