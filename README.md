@@ -14,8 +14,15 @@ records the evidence, reviews it itself, and posts it.
 | CLI / API / migration / build | The command, its masked output and exit code |
 | Docs only | "No evidence needed" with the reason |
 
-All of it lands in one `## Evidence` comment with a claims table
-(PROVEN / FAILED / NOT-EVIDENCED / MEASURED), refreshed in place on every push.
+All of it lands in one `## Evidence` comment, refreshed in place on every push.
+The comment is written for a reviewer who has not read the code: a plain
+verdict first ("**1 claim failed.** 2 claims are proven."), a table of claims
+with their results (Proven / Failed / Not proven / Measured), and then one
+short section per claim with the video or images and what they show. Commands,
+output and statistics are collapsed under "Technical details". Claims and
+reasons follow writing rules based on ASD-STE100 Simplified Technical English
+(`skills/prove-pr/references/writing.md`), and evidence-kit warns about text
+that breaks them.
 A CI gate sets an `evidence` commit status you can make required.
 
 Videos and images are uploaded with `gh --attach` to GitHub's own attachment

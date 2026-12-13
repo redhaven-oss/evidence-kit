@@ -64,7 +64,9 @@ or an error page as evidence.
    - captions are readable and match what happens;
    - no error toast, spinner stuck forever, or blank page;
    - redactions fully cover what they should.
-4. Mark it: `evidence-kit set <id> --status PROVEN --reason "Final frame shows only the 3 archived projects"`.
+4. Mark it, with one `--reason` for each step the frames show
+   (`references/writing.md`):
+   `evidence-kit set <id> --status PROVEN --reason 'The user selects "Archived" in the "Status" filter.' --reason 'Only the 3 archived projects show.'`
    If something is off, fix the flow or the app and record again.
 
 Fine-tuning (optional): the generated `screenplay.json` sits next to the video.

@@ -41,12 +41,16 @@ renders all entries and posts them.
 Run `evidence-kit classify`. It reads the diff and commit messages and suggests
 kinds of evidence. Treat it as a starting point, then write **1 to 5 claims**.
 A claim is one sentence a stranger could check, naming the input and the
-observable result:
+observable result. It states one fact in 20 words or fewer, in plain words.
+Everything you write for the comment (claims, reasons, notes) follows
+`references/writing.md`: read it before you write the first claim.
 
-- Good: "Choosing Archived in the Status filter shows only archived projects."
-- Good: "Exporting 100k rows is at least 30% faster than on main."
-- Good: "An empty CSV no longer crashes the importer (issue #412)."
-- Bad: "Filters work." "It's faster." "No regressions."
+- Good: Choosing "Archived" in the "Status" filter shows only archived projects.
+- Good: Exporting 100,000 rows is at least 30% faster than on main.
+- Good: An empty CSV file no longer stops the importer (issue #412).
+- Bad: Filters work. / It's faster. / No regressions.
+- Bad: Delete hides the task; Undo restores it, and a timeout deletes it.
+  (three facts: record three claims, or one claim and three steps)
 
 Pick the evidence that proves each claim most directly:
 
@@ -90,12 +94,16 @@ This replaces human approval, so do it every time:
 - **Video:** `ui record` prints preview frames. Open each PNG with the Read
   tool. Confirm the frames show the claimed state, captions are legible, the
   app shows no error toasts or blank screens, and anything sensitive is
-  covered by a redaction. Then
-  `evidence-kit set <id> --status PROVEN --reason "<what the frames show>"`.
+  covered by a redaction. Then mark it, with one `--reason` for each step that
+  the frames show, in order:
+  `evidence-kit set <id> --status PROVEN --reason 'The user selects "Archived".' --reason 'Only the 3 archived projects show.'`
   If something is wrong, fix the flow and record again.
 - **Screenshots:** open every image the same way before marking PROVEN.
 - **Transcripts:** read the output. A zero exit code with output that does not
-  show the claim is NOT-EVIDENCED, not PROVEN. Masking runs automatically, but
+  show the claim is NOT-EVIDENCED, not PROVEN. evidence-kit writes a short
+  reason ("The command completed without errors."). Replace it with what the
+  output shows when that says more:
+  `evidence-kit set <id> --reason 'The command printed a header row with the columns "id" and "name".'` Masking runs automatically, but
   scan for anything it missed (real emails, customer names, internal hosts).
 - **Benchmarks:** check the runs are believable (no failed runs, spread not
   enormous). If p is high, add runs rather than claiming a win.
@@ -123,7 +131,9 @@ evidence-kit post --pr 123   # or name it
 
 It uploads videos and screenshots inline with `gh --attach`, puts transcripts
 and benchmark tables in the comment, and deletes the previous evidence comment
-so there is always exactly one. `--dry-run` prints the markdown without posting.
+so there is always exactly one. The comment starts with a plain verdict and a
+table of claims; commands and output go under a collapsed "Technical details".
+Before you post, run `evidence-kit render` and fix any `writing` warnings. `--dry-run` prints the markdown without posting.
 If it warns that media could not be attached, read `references/posting.md`.
 
 After every later push to the PR, re-record the evidence the new commits

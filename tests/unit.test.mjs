@@ -5,7 +5,8 @@ import { evaluate } from "../lib/gate.mjs";
 import { globToRegExp } from "../lib/glob.mjs";
 import { mask } from "../lib/mask.mjs";
 import { healBody, stripMedia } from "../lib/post.mjs";
-import { block, cell, code, parseMarker, renderManifest } from "../lib/render.mjs";
+import { block, cell, code, parseMarker, renderManifest, verdict as summaryLine } from "../lib/render.mjs";
+import { entryWarnings, proseWarnings, sentences, wordCount } from "../lib/prose.mjs";
 import { extractValue, verdict } from "../lib/bench.mjs";
 import { mannWhitney, median, percentile, summarize } from "../lib/stats.mjs";
 import { buildTestCommand } from "../lib/regress.mjs";
@@ -182,6 +183,13 @@ test("render produces a marker, a table and attachment references", () => {
   assert.match(markdown, /^!\[\]\(\.\/1-demo\.mp4\)$/m);
   assert.match(markdown, /\| Checkout \| !\[Checkout before\]\(\.\/2-c-before-1440\.png\) \| !\[Checkout after\]\(\.\/3-c-after-1440\.png\) \|/);
   assert.match(markdown, /\| median \| 2\.41 s \| 1\.12 s \| −53\.5% \|/);
+  // Layered: a plain verdict, a short claims table, and the details collapsed.
+  assert.match(markdown, /^\*\*All 4 claims are proven\.\*\*$/m);
+  assert.match(markdown, /^\| 1 \| Filter shows archived projects \| ✅ Proven · video \|$/m);
+  assert.match(markdown, /^\| Median time \| 2\.41 s \| 1\.12 s \| −53\.5% \|$/m);
+  assert.match(markdown, /<details><summary>Technical details<\/summary>\n\n```console\n\$ tool export/);
+  assert.match(markdown, /^<sub>Evidence for commit `bbbbbbb`, compared with `origin\/main` at `aaaaaaa`\. Made with evidence-kit\.<\/sub>$/m);
+  assert.doesNotMatch(markdown, /Re-run|\| Why \|/);
   const marker = parseMarker(markdown);
   assert.equal(marker.head, "b".repeat(40));
   assert.equal(marker.statuses.length, 4);
@@ -190,7 +198,7 @@ test("render produces a marker, a table and attachment references", () => {
 test("render a none entry", () => {
   const m = { ...sampleManifest(), entries: [{ id: "none", kind: "none", claim: "No evidence needed", status: "SKIPPED", reason: "docs only", head: "b".repeat(40), files: [], media: [], data: {} }] };
   const { markdown } = renderManifest(m, { root: process.cwd(), currentHead: "b".repeat(40) });
-  assert.match(markdown, /No evidence needed: docs only/);
+  assert.match(markdown, /\*\*No evidence is needed\.\*\* docs only/);
 });
 
 test("stripMedia and healBody", () => {
@@ -206,6 +214,11 @@ test("stripMedia and healBody", () => {
   assert.match(healed.body, new RegExp(`!\\[\\]\\(${url}\\)`));
   assert.equal(healed.body.split(url).length - 1, 1);
 
+  // The current footer.
+  const current = healBody(`## Evidence\n\n![](./1-a.mp4)\n\n<sub>Evidence for commit \`x\`. Made with evidence-kit.</sub>\n${url}\n`, attachments);
+  assert.equal(current.healed, true);
+  assert.equal(current.body.split(url).length - 1, 1);
+
   const fine = healBody(`![](${url})`, attachments);
   assert.equal(fine.healed, false);
 });
@@ -220,7 +233,7 @@ test("gate evaluate", () => {
   assert.equal(evaluate({ prHead: head, comments: [comment("d".repeat(40), "PROVEN")], gate }).ok, false);
   assert.equal(evaluate({ prHead: head, comments: [comment(head, "PROVEN,FAILED")], gate }).ok, false);
   assert.equal(evaluate({ prHead: head, comments: [comment(head, "PROVEN,FAILED")], gate: { ...gate, allow_failed: true } }).ok, true);
-  assert.equal(evaluate({ prHead: head, comments: [comment(head, "SKIPPED")], gate }).reason, "no evidence needed");
+  assert.equal(evaluate({ prHead: head, comments: [comment(head, "SKIPPED")], gate }).reason, "No evidence is needed for this change.");
 });
 
 test("transcript helpers", () => {
@@ -270,4 +283,50 @@ test("buildScreenplay maps marks onto the recording clock", () => {
   assert.equal(sp.edit.camera.length, 3);
   assert.equal(sp.render.width, 1280);
   assert.equal(sp.edit.cover.at_ms, 7850);
+});
+
+test("the verdict puts the most important result first, in plain words", () => {
+  assert.equal(summaryLine(["PROVEN"]), "**The claim is proven.**");
+  assert.equal(summaryLine(["PROVEN", "PROVEN"]), "**Both claims are proven.**");
+  assert.equal(summaryLine(["PROVEN", "PROVEN", "PROVEN"]), "**All 3 claims are proven.**");
+  assert.equal(summaryLine(["PROVEN", "FAILED", "NOT-EVIDENCED", "PROVEN"]), "**1 claim failed.** 1 claim is not proven. 2 claims are proven.");
+  assert.equal(summaryLine(["MEASURED", "SKIPPED"]), "**1 claim is measured, with no goal to pass or fail.** 1 claim needs no evidence.");
+});
+
+test("a reason with several lines renders as numbered steps, with a label by status", () => {
+  const h = "b".repeat(40);
+  const entry = (over) => ({ id: "v", kind: "video", claim: "You can undo the delete.", head: h, files: [], media: [], data: {}, ...over });
+  const m = (e) => ({ version: 1, base: { ref: "origin/main", sha: "a".repeat(40) }, head: h, entries: [e] });
+  const steps = renderManifest(m(entry({ status: "PROVEN", reason: "1. The task goes away.\n2. Undo brings it back." })), { root: process.cwd(), currentHead: h }).markdown;
+  assert.match(steps, /\*\*What it shows\*\*\n\n1\. The task goes away\.\n2\. Undo brings it back\./);
+  assert.match(steps, /^### 1\. You can undo the delete$/m, "no full stop in the heading");
+  const failed = renderManifest(m(entry({ status: "FAILED", reason: "The task stays deleted." })), { root: process.cwd(), currentHead: h }).markdown;
+  assert.match(failed, /\*\*What went wrong:\*\* The task stays deleted\./);
+  assert.match(failed, /^\*\*1 claim failed\.\*\*$/m);
+});
+
+test("prose checks follow the STE-based writing rules", () => {
+  assert.deepEqual(sentences("One fact. Two facts!\n3. A step"), ["One fact.", "Two facts!", "A step"]);
+  assert.equal(wordCount("You can undo \"Delete task\" — now."), 6);
+  assert.deepEqual(proseWarnings("You can undo \"Delete task\".", "claim"), []);
+  assert.deepEqual(proseWarnings("GET /api/tasks returns open tasks first.", "claim"), []);
+  const long = "Choosing Delete task hides the task and shows an Undo message; Undo brings it back (still there after reload), and letting the message time out deletes it.";
+  const w = proseWarnings(long, "claim");
+  assert.ok(w.some((x) => /semicolon/.test(x)) && w.some((x) => /limit is 20/.test(x)), w.join("\n"));
+  assert.match(proseWarnings("Filters work. Sorting works.", "claim")[0], /2 sentences/);
+  assert.match(proseWarnings("exit 0, output matched /1 passed/", "reason")[0], /an exit code/);
+  assert.match(proseWarnings("The test in e2e/records.spec.ts passes.", "reason")[0], /a file path/);
+  assert.deepEqual(proseWarnings("The run used e2e/records.spec.ts and exit 0.", "notes"), [], "notes may hold technical words");
+  assert.deepEqual(entryWarnings({ claim: "Export is faster.", reason: "The median went down by 40.0%. The difference is statistically significant." }), []);
+});
+
+test("evidence-kit's own reasons pass its writing rules", () => {
+  const reasons = [
+    verdict({ base: { median: 100 }, head: { median: 70 }, p: 0.001, expect: "lower", minChange: 20 }),
+    verdict({ base: { median: 100 }, head: { median: 90 }, p: 0.2, expect: "lower", minChange: 20 }),
+    verdict({ base: { median: 100 }, head: { median: 130 }, p: 0.001, expect: "lower", minChange: 20 }),
+    verdict({ base: { median: 100 }, head: { median: 102 }, p: 0.5, expect: "same", minChange: 5 }),
+    verdict({ base: { median: 100 }, head: { median: 120 }, p: 0.5 }),
+  ].map((v) => v.reason);
+  for (const r of reasons) assert.deepEqual(proseWarnings(r, "reason"), [], r);
 });
