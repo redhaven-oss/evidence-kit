@@ -139,9 +139,24 @@ and the Codex job uses `gpt-6.2-sol`. To use another model, set the
 `EVIDENCE_AGENT_MODEL` repository variable (Settings → Secrets and variables →
 Actions → Variables) to a model name the agent accepts.
 
-It needs two secrets:
+Either job needs two secrets. The first one signs in the agent. For Codex, it
+is `OPENAI_API_KEY`, billed at OpenAI API prices. For Claude Code, set one of
+these:
 
-- `ANTHROPIC_API_KEY` for Claude Code, or `OPENAI_API_KEY` for Codex.
+- `CLAUDE_CODE_OAUTH_TOKEN` uses a Claude subscription (Pro, Max, Ultra, Team
+  or Enterprise) in place of API billing. Make it with `claude setup-token` on
+  your own computer. It lasts one year. Runs share the plan's usage limits with
+  your own Claude Code use, so many PRs at once can use up a large part of the
+  weekly limit. The token belongs to the person who made it, so for a shared or
+  organization setup, use an API key.
+- `ANTHROPIC_API_KEY` from the Claude Console. Runs are billed at API prices.
+
+If both are set, the job uses the subscription token. It passes only one of
+them to Claude Code, because in a headless run an API key wins over a
+subscription token.
+
+The second secret is for posting:
+
 - `EVIDENCE_GH_TOKEN`, a personal access token used for posting. GitHub's
   attachment upload accepts OAuth logins and personal access tokens (classic
   or fine-grained) and rejects the Actions `GITHUB_TOKEN` and other GitHub App

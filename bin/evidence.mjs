@@ -604,7 +604,7 @@ const commands = {
   async init(argv) {
     const { values } = parse(argv, { ci: { type: "boolean" }, "with-agent": { type: "boolean" }, agent: { type: "string" }, force: { type: "boolean" } });
     const agent = values.agent ?? "claude";
-    const AGENTS = { claude: { template: "evidence-agent.yml", secret: "ANTHROPIC_API_KEY" }, codex: { template: "evidence-agent-codex.yml", secret: "OPENAI_API_KEY" } };
+    const AGENTS = { claude: { template: "evidence-agent.yml", secret: "CLAUDE_CODE_OAUTH_TOKEN (a Claude subscription) or ANTHROPIC_API_KEY (API billing)" }, codex: { template: "evidence-agent-codex.yml", secret: "OPENAI_API_KEY" } };
     if (!AGENTS[agent]) throw new Error(`--agent must be claude or codex, not "${agent}".`);
     const root = repoRoot();
     const done = [];
@@ -633,7 +633,7 @@ const commands = {
         done.push(`wrote ${rel}`);
       }
     }
-    if (values["with-agent"]) done.push(`evidence-agent.yml needs the ${AGENTS[agent].secret} and EVIDENCE_GH_TOKEN secrets (see its header)`);
+    if (values["with-agent"]) done.push(`evidence-agent.yml needs the EVIDENCE_GH_TOKEN secret, plus ${AGENTS[agent].secret}; see its header`);
     if (!fs.existsSync(path.join(root, "CLAUDE.md"))) done.push("Claude Code reads CLAUDE.md, not AGENTS.md: if you add a CLAUDE.md, put `@AGENTS.md` in it");
     out(done.map((d) => `- ${d}`).join("\n"));
   },

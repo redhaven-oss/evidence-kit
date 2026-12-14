@@ -234,7 +234,7 @@ test("init --agent codex installs the Codex agent workflow", () => {
     sh("git init -q -b main", dir);
     const r = ek(["init", "--with-agent", "--agent", "codex"], {}, dir);
     assert.equal(r.code, 0, r.err);
-    assert.match(r.out, /needs the OPENAI_API_KEY and EVIDENCE_GH_TOKEN secrets/);
+    assert.match(r.out, /needs the EVIDENCE_GH_TOKEN secret, plus OPENAI_API_KEY;/);
     const wf = fs.readFileSync(path.join(dir, ".github", "workflows", "evidence-agent.yml"), "utf8");
     assert.match(wf, /uses: openai\/codex-action@v1/);
     assert.match(wf, /^ {10}model: \$\{\{ vars\.EVIDENCE_AGENT_MODEL \|\| 'gpt-6\.2-sol' \}\}$/m);
@@ -371,4 +371,25 @@ test("post --target rejects an unknown target", () => {
   const p = ek(["post", "--target", "artifacts"]);
   assert.equal(p.code, 1);
   assert.match(p.err, /--target must be artifact, comment or body/);
+});
+
+test("the agent workflow passes Claude Code exactly one credential", () => {
+  const yml = fs.readFileSync(path.join(KIT, "templates", "workflows", "evidence-agent.yml"), "utf8");
+  const step = yml.slice(yml.indexOf("- name: Record and post evidence"));
+  const lines = step.slice(step.indexOf("run: |") + "run: |".length).split("\n").slice(1);
+  const script = lines.slice(0, lines.findIndex((l) => l.includes("git config"))).map((l) => l.replace(/^ {10}/, "")).join("\n");
+  assert.match(script, /unset EVIDENCE_ANTHROPIC_API_KEY/);
+  const run = (secrets) => {
+    const env = { PATH: process.env.PATH, ANTHROPIC_AUTH_TOKEN: "stray-auth", ...secrets };
+    const r = spawnSync("bash", ["-e", "-c", `${script}\nenv | grep -E '^(ANTHROPIC|CLAUDE_CODE|EVIDENCE_ANTHROPIC)' | sort`], { env, encoding: "utf8" });
+    return { code: r.status, out: r.stdout.trim().split("\n").filter((l) => /=/.test(l)), all: r.stdout + r.stderr };
+  };
+  const oauth = { CLAUDE_CODE_OAUTH_TOKEN: "oauth-1", EVIDENCE_ANTHROPIC_API_KEY: "" };
+  const key = { CLAUDE_CODE_OAUTH_TOKEN: "", EVIDENCE_ANTHROPIC_API_KEY: "key-1" };
+  assert.deepEqual(run(oauth).out, ["CLAUDE_CODE_OAUTH_TOKEN=oauth-1"]);
+  assert.deepEqual(run({ ...oauth, EVIDENCE_ANTHROPIC_API_KEY: "key-1" }).out, ["CLAUDE_CODE_OAUTH_TOKEN=oauth-1"], "the subscription token wins");
+  assert.deepEqual(run(key).out, ["ANTHROPIC_API_KEY=key-1", "ANTHROPIC_AUTH_TOKEN=stray-auth"]);
+  const none = run({ CLAUDE_CODE_OAUTH_TOKEN: "", EVIDENCE_ANTHROPIC_API_KEY: "" });
+  assert.notEqual(none.code, 0);
+  assert.match(none.all, /::error::Add the CLAUDE_CODE_OAUTH_TOKEN or the ANTHROPIC_API_KEY secret/);
 });
