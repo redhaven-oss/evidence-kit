@@ -23,7 +23,7 @@
     }
   ],
   "media": { "max_mb": 10, "width": 1280, "fps": 30 },
-  "post": { "target": "comment" },
+  "post": { "target": "artifact", "artifact_name": "Evidence" },
   "gate": {
     "require_current": true,
     "allow_failed": false,

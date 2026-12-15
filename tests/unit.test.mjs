@@ -4,7 +4,7 @@ import { classify } from "../lib/classify.mjs";
 import { evaluate } from "../lib/gate.mjs";
 import { globToRegExp } from "../lib/glob.mjs";
 import { mask } from "../lib/mask.mjs";
-import { healBody, stripMedia } from "../lib/post.mjs";
+import { healBody, linkUploads, stripMedia } from "../lib/post.mjs";
 import { block, cell, code, parseMarker, renderManifest, verdict as summaryLine } from "../lib/render.mjs";
 import { entryWarnings, proseWarnings, sentences, wordCount } from "../lib/prose.mjs";
 import { extractValue, verdict } from "../lib/bench.mjs";
@@ -234,6 +234,33 @@ test("gate evaluate", () => {
   assert.equal(evaluate({ prHead: head, comments: [comment(head, "PROVEN,FAILED")], gate }).ok, false);
   assert.equal(evaluate({ prHead: head, comments: [comment(head, "PROVEN,FAILED")], gate: { ...gate, allow_failed: true } }).ok, true);
   assert.equal(evaluate({ prHead: head, comments: [comment(head, "SKIPPED")], gate }).reason, "No evidence is needed for this change.");
+});
+
+test("gate evaluate reads pull request artifacts", () => {
+  const head = "c".repeat(40);
+  const gate = { require_current: true, allow_failed: false, skip_label: "no-evidence" };
+  const doc = (h, statuses, at) => ({ body: `<!-- evidence-kit:v1 head=${h} statuses=${statuses} -->\n## Evidence`, html_url: "pr", updated_at: at, created_at: at });
+  // An artifact for the current head passes, and wins over a stale comment.
+  const r = evaluate({ prHead: head, comments: [doc("d".repeat(40), "FAILED", "2026-01-02")], artifacts: [doc(head, "PROVEN", "2026-01-01")], gate });
+  assert.equal(r.ok, true);
+  assert.equal(r.reason, "The claim is proven.");
+  // Two current documents: the newer one decides.
+  const both = evaluate({ prHead: head, comments: [doc(head, "FAILED", "2026-01-01")], artifacts: [doc(head, "PROVEN", "2026-01-03")], gate });
+  assert.equal(both.ok, true);
+  // When artifacts cannot be read and nothing else is found, the reason says so.
+  const none = evaluate({ prHead: head, comments: [], artifacts: [], artifactError: "HTTP 403", gate });
+  assert.equal(none.ok, false);
+  assert.match(none.reason, /could not read pull request artifacts \(HTTP 403\)/);
+  assert.ok(none.reason.length <= 139);
+});
+
+test("uploaded media links: a video becomes a bare URL, an image keeps its alt text", () => {
+  const md = "Intro\n\n![](./1-demo.mp4)\n\n![The page](./2-page.png)\n";
+  const out = linkUploads(md, [
+    { name: "1-demo.mp4", url: "https://github.com/user-attachments/assets/v" },
+    { name: "2-page.png", url: "https://github.com/user-attachments/assets/p" },
+  ]);
+  assert.equal(out, "Intro\n\nhttps://github.com/user-attachments/assets/v\n\n![The page](https://github.com/user-attachments/assets/p)\n");
 });
 
 test("transcript helpers", () => {

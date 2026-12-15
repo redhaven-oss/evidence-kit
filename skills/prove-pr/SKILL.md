@@ -13,7 +13,8 @@ description: >-
 
 Reviewers should be able to see that a change works without checking out the
 branch. Your job is to produce that evidence, check it yourself, and post it on
-the PR as one `## Evidence` comment. No human approves the artifacts, so you
+the PR in one place: the "Evidence" pull request artifact, or one `## Evidence`
+comment. No human approves the artifacts, so you
 are the reviewer of your own evidence: be strict.
 
 The CLI is `evidence-kit` (the session-start note gives its full path; use
@@ -42,7 +43,7 @@ Run `evidence-kit classify`. It reads the diff and commit messages and suggests
 kinds of evidence. Treat it as a starting point, then write **1 to 5 claims**.
 A claim is one sentence a stranger could check, naming the input and the
 observable result. It states one fact in 20 words or fewer, in plain words.
-Everything you write for the comment (claims, reasons, notes) follows
+Everything you write for the evidence (claims, reasons, notes) follows
 `references/writing.md`: read it before you write the first claim.
 
 - Good: Choosing "Archived" in the "Status" filter shows only archived projects.
@@ -129,12 +130,17 @@ evidence-kit post            # uses the PR for the current branch
 evidence-kit post --pr 123   # or name it
 ```
 
-It uploads videos and screenshots inline with `gh --attach`, puts transcripts
-and benchmark tables in the comment, and deletes the previous evidence comment
-so there is always exactly one. The comment starts with a plain verdict and a
-table of claims; commands and output go under a collapsed "Technical details".
+It writes the evidence as the PR's "Evidence" artifact (a GitHub pull request
+artifact), uploads videos and screenshots inline, and replaces the previous
+evidence, so there is always exactly one. If the repo cannot take artifacts,
+it says so and posts one `## Evidence` comment instead; that is expected, not
+an error. The evidence starts with a plain verdict and a table of claims;
+commands and output go under a collapsed "Technical details". After an
+artifact, `post` also updates the gate's `evidence` status, because GitHub
+sends no event for artifacts.
 Before you post, run `evidence-kit render` and fix any `writing` warnings. `--dry-run` prints the markdown without posting.
-If it warns that media could not be attached, read `references/posting.md`.
+If it warns that media could not be attached, or that it could not update the
+`evidence` status, read `references/posting.md`.
 
 After every later push to the PR, re-record the evidence the new commits
 affect and run `evidence-kit post` again. The evidence gate in CI sets the
@@ -143,7 +149,7 @@ affect and run `evidence-kit post` again. The evidence gate in CI sets the
 ## 5. Report
 
 End with: the PR URL, one line per claim with its status, and anything you
-could not prove and why. Do not paste the whole evidence comment back.
+could not prove and why. Do not paste the whole evidence back.
 
 ## When running unattended (CI, software factory)
 
@@ -154,5 +160,5 @@ could not prove and why. Do not paste the whole evidence comment back.
   NOT-EVIDENCED with the blocker as the reason.
 - A CI runner is thrown away after the job, so record every claim for the
   current HEAD in one run. Locally, keep `.evidence/` between pushes: entries
-  from earlier commits are reused, and marked in the comment when later
+  from earlier commits are reused, and marked in the evidence when later
   commits touched the files they cover.

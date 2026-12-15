@@ -11,10 +11,15 @@
 # GitHub only lists a status as selectable for "required" after it has
 # reported at least once, so open one PR with this workflow first.
 #
+# Evidence posted as a pull request artifact fires no event. `evidence-kit post`
+# then updates the status itself, and the agent workflow runs this check once
+# more at its end. To run it by hand: Actions → evidence-gate → Run workflow,
+# with the PR number.
+#
 # Add the "no-evidence" label to a PR to skip the gate for it.
 #
 # The built-in GITHUB_TOKEN is enough here: the gate only reads comments and
-# writes a commit status. (Posting media needs a personal token; see README.)
+# pull request artifacts, and writes a commit status. (Posting media needs a personal token; see README.)
 name: evidence-gate
 
 on:
@@ -22,6 +27,11 @@ on:
     types: [opened, synchronize, reopened, labeled, unlabeled, edited]
   issue_comment:
     types: [created, edited, deleted]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
 
 permissions:
   contents: read
@@ -30,12 +40,12 @@ permissions:
   statuses: write
 
 concurrency:
-  group: evidence-gate-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: evidence-gate-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr }}
   cancel-in-progress: true
 
 jobs:
   gate:
-    if: github.event_name == 'pull_request' || github.event.issue.pull_request
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

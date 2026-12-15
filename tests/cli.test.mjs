@@ -235,3 +235,100 @@ test("init leaves an unparseable .claude/settings.json alone and creates AGENTS.
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// --- pull request artifacts -------------------------------------------------------------------
+
+function resetPr() {
+  const s = state();
+  Object.assign(s, { comments: [], artifacts: [], uploaded: [] });
+  s.pr.head = sh("git rev-parse HEAD").trim();
+  s.pr.body = "PR description";
+  fs.writeFileSync(stateFile, JSON.stringify(s));
+}
+
+const lastCall = (pred) => state().calls.filter(pred).at(-1);
+
+test("post writes a pull request artifact, with uploaded media, and updates the gate itself", () => {
+  resetPr();
+  const png = path.join(repo, "art.png");
+  fs.writeFileSync(png, Buffer.from("89504e470d0a1a0a", "hex"));
+  const m = ek(["media", "--kind", "screenshots", "--id", "art", "--file", png, "--claim", "The page looks right.", "--status", "PROVEN", "--reason", "I looked at it."]);
+  assert.equal(m.code, 0, m.err);
+  // An old evidence comment from the same poster goes away once the artifact is written.
+  assert.equal(ek(["post", "--target", "comment"]).code, 0);
+  assert.equal(state().comments.length, 1);
+
+  const p = ek(["post"], { GH_SHIM_ARTIFACTS: "on" });
+  assert.equal(p.code, 0, p.err);
+  assert.match(p.out, /as the "Evidence" artifact/);
+  assert.match(p.out, /Gate: success\./);
+  let s = state();
+  assert.equal(s.artifacts.length, 1);
+  assert.equal(s.artifacts[0].name, "Evidence");
+  assert.equal(s.artifacts[0].commit_oid, s.pr.head);
+  assert.match(s.artifacts[0].body, /^<!-- evidence-kit:v1 head=/);
+  assert.match(s.artifacts[0].body, /!\[[^\]]*\]\(https:\/\/github\.com\/user-attachments\/assets\//);
+  assert.doesNotMatch(s.artifacts[0].body, /\]\(\.\//);
+  assert.ok(s.uploaded.some((n) => n.endsWith("art.png")));
+  assert.equal(s.comments.length, 0, "the old evidence comment was deleted");
+  assert.equal(s.statuses.at(-1).state, "success");
+
+  // A second post replaces the artifact; it does not add one.
+  assert.equal(ek(["post"], { GH_SHIM_ARTIFACTS: "on" }).code, 0);
+  s = state();
+  assert.equal(s.artifacts.length, 1);
+
+  // The gate reads the artifact.
+  const c = ek(["check", "--pr", "1", "--repo", "o/r"], { GH_SHIM_ARTIFACTS: "on" });
+  assert.equal(c.code, 0, c.out + c.err);
+  assert.match(c.out, /^PASS/);
+});
+
+test("post falls back to a comment when the repo has no pull request artifacts", () => {
+  resetPr();
+  const p = ek(["post"]); // the shim answers 404 for artifacts by default
+  assert.equal(p.code, 0, p.err);
+  assert.match(p.err, /Could not write a pull request artifact \(Not Found \(HTTP 404\)\)\. Posted a comment instead\./);
+  assert.match(p.out, /as a comment/);
+  const s = state();
+  assert.equal(s.comments.length, 1);
+  assert.match(s.comments[0].body, /user-attachments\/assets\//);
+  assert.ok(!lastCall((c) => c[0] === "pr" && c[1] === "comment").includes("--attach"), "the files uploaded for the artifact are reused");
+  assert.equal(s.uploaded.length, 1, "each file is uploaded once");
+});
+
+test("post keeps the uploaded media when GitHub refuses the artifact itself", () => {
+  resetPr();
+  const p = ek(["post"], { GH_SHIM_ARTIFACTS: "on", GH_SHIM_ARTIFACT_PUT: "422" });
+  assert.equal(p.code, 0, p.err);
+  assert.match(p.err, /HTTP 422\)\)\. Posted a comment instead/);
+  const s = state();
+  assert.equal(s.artifacts.length, 0);
+  assert.equal(s.comments.length, 1);
+  assert.match(s.comments[0].body, /!\[[^\]]*\]\(https:\/\/github\.com\/user-attachments\/assets\//);
+  assert.ok(!lastCall((c) => c[0] === "pr" && c[1] === "comment").includes("--attach"), "files are not uploaded twice");
+});
+
+test("post writes the artifact without a commit when GitHub does not know the commit", () => {
+  resetPr();
+  const p = ek(["post"], { GH_SHIM_ARTIFACTS: "on", GH_SHIM_ARTIFACT_PUT: "422-commit" });
+  assert.equal(p.code, 0, p.err);
+  const s = state();
+  assert.equal(s.artifacts.length, 1);
+  assert.equal(s.artifacts[0].commit_oid, null);
+  assert.equal(s.comments.length, 0);
+});
+
+test("check takes the PR number from a workflow_dispatch input", () => {
+  const event = path.join(binDir, "event.json");
+  fs.writeFileSync(event, JSON.stringify({ inputs: { pr: "1" } }));
+  const c = ek(["check"], { GH_SHIM_ARTIFACTS: "on", GITHUB_EVENT_PATH: event, GITHUB_REPOSITORY: "o/r" });
+  assert.equal(c.code, 0, c.out + c.err);
+  assert.match(c.out, /^PASS/);
+});
+
+test("post --target rejects an unknown target", () => {
+  const p = ek(["post", "--target", "artifacts"]);
+  assert.equal(p.code, 1);
+  assert.match(p.err, /--target must be artifact, comment or body/);
+});

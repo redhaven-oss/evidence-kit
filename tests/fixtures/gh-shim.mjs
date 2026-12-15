@@ -3,6 +3,9 @@
 // GH_SHIM_MODE=rewrite (default) rewrites ./name references like gh does;
 // GH_SHIM_MODE=append appends uploaded URLs instead, to exercise healing.
 // GH_SHIM_STATUS_FAIL=1 makes writing a commit status fail.
+// GH_SHIM_ARTIFACTS=on accepts pull request artifacts; otherwise the API answers
+// 404 for them, like a repo without the feature.
+// GH_SHIM_ARTIFACT_PUT=422 makes writing an artifact fail with that status.
 import fs from "node:fs";
 
 const file = process.env.GH_SHIM_STATE;
@@ -47,10 +50,41 @@ if (a0 === "--version") {
   process.exit(0);
 } else if (a0 === "pr" && a1 === "edit") {
   state.pr.body = upload(fs.readFileSync(flag("--body-file"), "utf8"));
+} else if (a0 === "api" && args[3]?.startsWith("https://uploads.github.com/user-attachments/assets?")) {
+  const name = new URL(args[3]).searchParams.get("name");
+  state.uploads = (state.uploads ?? 0) + 1;
+  state.uploaded = [...(state.uploaded ?? []), name];
+  console.log(`https://github.com/user-attachments/assets/${String(state.uploads).padStart(8, "0")}-aaaa-bbbb-cccc-000000000000`);
+} else if (a0 === "api" && /\/artifacts/.test(args.find((x) => x.startsWith("repos/")) ?? "")) {
+  const method = flag("-X") ?? "GET";
+  const p = args.find((x) => x.startsWith("repos/"));
+  state.artifacts ??= [];
+  if (process.env.GH_SHIM_ARTIFACTS !== "on") {
+    save();
+    console.error("gh: Not Found (HTTP 404)");
+    process.exit(1);
+  }
+  if (method === "PUT") {
+    const fail = process.env.GH_SHIM_ARTIFACT_PUT;
+    const input = JSON.parse(fs.readFileSync(flag("--input"), "utf8"));
+    if (fail && !(fail === "422-commit" && !input.commit_oid)) {
+      save();
+      console.error(`gh: Validation Failed (HTTP ${fail.slice(0, 3)})`);
+      process.exit(1);
+    }
+    const name = decodeURIComponent(p.split("/").pop());
+    let art = state.artifacts.find((x) => x.name === name);
+    if (!art) state.artifacts.push((art = { number: state.artifacts.length + 1, name }));
+    Object.assign(art, { body: input.body, commit_oid: input.commit_oid ?? null, updated_at: new Date(Date.now() + ++state.nextId).toISOString() });
+    console.log(art.number);
+  } else {
+    for (const x of state.artifacts) console.log(JSON.stringify({ name: x.name, body: x.body, updated_at: x.updated_at }));
+  }
 } else if (a0 === "api") {
   const method = flag("-X") ?? "GET";
   const pathArg = args.find((x, i) => i > 0 && x.startsWith("repos/")) ?? args[1];
   if (pathArg === "user") console.log("bot");
+  else if (pathArg === "repos/o/r") console.log("4242");
   else if (/issues\/\d+\/comments$/.test(pathArg)) {
     for (const c of state.comments) console.log(JSON.stringify({ id: c.id, login: c.login, body: c.body, html_url: `u#${c.id}`, created_at: c.created_at }));
   } else if (/issues\/comments\/(\d+)$/.test(pathArg)) {

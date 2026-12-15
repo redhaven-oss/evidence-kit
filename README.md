@@ -14,8 +14,10 @@ records the evidence, reviews it itself, and posts it.
 | CLI / API / migration / build | The command, its masked output and exit code |
 | Docs only | "No evidence needed" with the reason |
 
-All of it lands in one `## Evidence` comment, refreshed in place on every push.
-The comment is written for a reviewer who has not read the code: a plain
+All of it lands in one place on the PR, refreshed in place on every push: a
+[pull request artifact](https://docs.github.com/rest/pulls/artifacts) named
+"Evidence" (GitHub public preview), or one `## Evidence` comment when the repo
+cannot take artifacts. The evidence is written for a reviewer who has not read the code: a plain
 verdict first ("**1 claim failed.** 2 claims are proven."), a table of claims
 with their results (Proven / Failed / Not proven / Measured), and then one
 short section per claim with the video or images and what they show. Commands,
@@ -147,6 +149,28 @@ runner's copy is older.
 
 The gate itself only needs the built-in `GITHUB_TOKEN`. It reads its settings
 from the default branch's `.evidence.json`, so a PR cannot loosen its own gate.
+
+## Where the evidence goes
+
+`post.target` in `.evidence.json` (or `post --target`) picks the place:
+
+- `artifact` (the default): a pull request artifact named "Evidence"
+  (`post.artifact_name`), tied to the PR's head commit. Each post replaces it.
+  Videos and images are uploaded the same way `gh --attach` uploads them, and
+  linked from the artifact. If GitHub refuses the artifact (the repo does not
+  have the feature, the token may not write artifacts, or the API changed in
+  the preview), `post` warns and posts a comment instead, with the media it
+  already uploaded. After an artifact, `post` deletes your older evidence
+  comments.
+- `comment`: one `## Evidence` comment, with media attached by `gh --attach`.
+- `body`: a section of the PR description.
+
+A comment triggers the gate workflow. An artifact triggers nothing, so `post`
+runs the gate check itself and sets the `evidence` status, with the base
+branch's gate settings. That needs a token that may write commit statuses
+(for a fine-grained token, "Commit statuses: write"). The agent workflow also
+runs the check at its end with its own token. You can run the gate by hand
+from the Actions tab: evidence-gate → Run workflow, with the PR number.
 
 ## What it will not do
 
