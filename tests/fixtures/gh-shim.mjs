@@ -52,6 +52,11 @@ if (a0 === "--version") {
   state.pr.body = upload(fs.readFileSync(flag("--body-file"), "utf8"));
 } else if (a0 === "api" && args[3]?.startsWith("https://uploads.github.com/user-attachments/assets?")) {
   const name = new URL(args[3]).searchParams.get("name");
+  if (process.env.GH_SHIM_UPLOAD === "fail") {
+    save();
+    console.error("gh: Request bodies must declare Content-Type: application/json. (HTTP 415)");
+    process.exit(1);
+  }
   state.uploads = (state.uploads ?? 0) + 1;
   state.uploaded = [...(state.uploaded ?? []), name];
   console.log(`https://github.com/user-attachments/assets/${String(state.uploads).padStart(8, "0")}-aaaa-bbbb-cccc-000000000000`);

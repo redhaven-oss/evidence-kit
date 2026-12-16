@@ -19,8 +19,9 @@ function sh(cmd, cwd = repo) {
 
 function ek(args, env = {}, cwd = repo) {
   // Without this, `node --test` run by evidence-kit would report to this test
-  // runner instead of exiting with its own status.
-  const { NODE_TEST_CONTEXT, ...base } = process.env;
+  // runner instead of exiting with its own status. The GITHUB_* values would
+  // point the CLI at the real repository when the tests run in Actions.
+  const { NODE_TEST_CONTEXT, GITHUB_REPOSITORY, GITHUB_EVENT_PATH, ...base } = process.env;
   const res = spawnSync(process.execPath, [CLI, ...args], {
     cwd,
     encoding: "utf8",
@@ -288,7 +289,7 @@ test("post falls back to a comment when the repo has no pull request artifacts",
   resetPr();
   const p = ek(["post"]); // the shim answers 404 for artifacts by default
   assert.equal(p.code, 0, p.err);
-  assert.match(p.err, /Could not write a pull request artifact \(Not Found \(HTTP 404\)\)\. Posted a comment instead\./);
+  assert.match(p.err, /could not write a pull request artifact \(Not Found \(HTTP 404\)\)\. Posting a comment instead\./);
   assert.match(p.out, /as a comment/);
   const s = state();
   assert.equal(s.comments.length, 1);
@@ -297,11 +298,24 @@ test("post falls back to a comment when the repo has no pull request artifacts",
   assert.equal(s.uploaded.length, 1, "each file is uploaded once");
 });
 
+test("post still writes the artifact when a media upload fails", () => {
+  resetPr();
+  const p = ek(["post"], { GH_SHIM_ARTIFACTS: "on", GH_SHIM_UPLOAD: "fail" });
+  assert.equal(p.code, 0, p.err);
+  assert.match(p.err, /1 media file\(s\) could not be uploaded \(.*HTTP 415\)\. The artifact says so in their place\./);
+  const s = state();
+  assert.equal(s.artifacts.length, 1);
+  assert.equal(s.comments.length, 0, "no comment: it would upload through the same endpoint");
+  assert.match(s.artifacts[0].body, /_\(not attached\)_/);
+  assert.match(s.artifacts[0].body, /were not attached: the upload failed \(HTTP 415\)/);
+  assert.doesNotMatch(s.artifacts[0].body, /\]\(\.\//, "no broken ./ links");
+});
+
 test("post keeps the uploaded media when GitHub refuses the artifact itself", () => {
   resetPr();
   const p = ek(["post"], { GH_SHIM_ARTIFACTS: "on", GH_SHIM_ARTIFACT_PUT: "422" });
   assert.equal(p.code, 0, p.err);
-  assert.match(p.err, /HTTP 422\)\)\. Posted a comment instead/);
+  assert.match(p.err, /HTTP 422\)\)\. Posting a comment instead/);
   const s = state();
   assert.equal(s.artifacts.length, 0);
   assert.equal(s.comments.length, 1);
