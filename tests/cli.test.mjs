@@ -197,7 +197,7 @@ test("init merges .claude/settings.json, adds the AGENTS.md rule, and copies wor
     assert.deepEqual(settings.permissions, { allow: ["Bash(npm test)"] }, "existing keys kept");
     assert.equal(settings.enabledPlugins["other@x"], true);
     assert.equal(settings.enabledPlugins["evidence-kit@evidence-kit"], true);
-    assert.deepEqual(settings.extraKnownMarketplaces["evidence-kit"], { source: { source: "github", repo: "therecluse26/evidence-kit" } });
+    assert.deepEqual(settings.extraKnownMarketplaces["evidence-kit"], { source: { source: "github", repo: "redhaven-oss/evidence-kit" } });
 
     const agents = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
     assert.match(agents, /^# Agents\n\nUse pnpm\.\n\n<!-- evidence-kit:rule:start -->\n## Pull request evidence/);

@@ -64,7 +64,7 @@ jobs:
           fi
           gh --version
           npm install -g @anthropic-ai/claude-code
-          git clone --depth 1 https://github.com/therecluse26/evidence-kit "$RUNNER_TEMP/evidence-kit"
+          git clone --depth 1 https://github.com/redhaven-oss/evidence-kit "$RUNNER_TEMP/evidence-kit"
           npm install -g "$RUNNER_TEMP/evidence-kit"
           evidence-kit --version
 

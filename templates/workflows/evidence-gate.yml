@@ -62,4 +62,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          npx --yes github:therecluse26/evidence-kit check --set-status
+          npx --yes github:redhaven-oss/evidence-kit check --set-status

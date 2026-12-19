@@ -635,7 +635,7 @@ const commands = {
   },
 };
 
-const MARKETPLACE = { name: "evidence-kit", repo: "therecluse26/evidence-kit" };
+const MARKETPLACE = { name: "evidence-kit", repo: "redhaven-oss/evidence-kit" };
 const PLUGIN_ID = "evidence-kit@evidence-kit";
 const RULE_START = "<!-- evidence-kit:rule:start -->";
 const RULE_END = "<!-- evidence-kit:rule:end -->";

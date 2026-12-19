@@ -37,7 +37,7 @@ pinned to one commit and fetched on first use.
 As a Claude Code plugin (skill, hooks and the open-capture MCP server):
 
 ```
-/plugin marketplace add therecluse26/evidence-kit
+/plugin marketplace add redhaven-oss/evidence-kit
 /plugin install evidence-kit@evidence-kit
 ```
 
@@ -46,7 +46,7 @@ Or locally: `claude --plugin-dir /path/to/evidence-kit`.
 The CLI works on its own too, for any agent or a plain CI job:
 
 ```bash
-npm install -g github:therecluse26/evidence-kit   # provides `evidence-kit`
+npm install -g github:redhaven-oss/evidence-kit   # provides `evidence-kit`
 ```
 
 Requirements: Node 22+, git, GitHub CLI 2.99+ (for `--attach`), ffmpeg for
