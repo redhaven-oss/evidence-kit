@@ -1,5 +1,3 @@
-# Evidence Kit
-
 <img width="1734" height="907" alt="Evidence Kit Pull Request Report" src="https://github.com/user-attachments/assets/4be626a7-8ccb-4542-b229-6a729478f70b" />
 
 Every pull request gets evidence that the change works, posted on the PR where
