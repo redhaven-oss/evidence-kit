@@ -1,17 +1,30 @@
 # Posting and the CI gate
 
-## How media gets onto the PR
+## Where the evidence goes
 
-`evidence-kit post` writes the Evidence markdown with each video and image
-referenced as a local path, then runs `gh pr comment --body-file … --attach …`.
-gh (2.99 or later) uploads each file to GitHub's own attachment storage and
-rewrites the reference to the uploaded URL, so videos play inline and images
-show inline. Nothing is committed to the repo, so it costs no git storage.
-After posting, evidence-kit re-reads the comment and fixes any reference gh
-appended instead of rewriting, then deletes the previous evidence comment.
+`post.target` in `.evidence.json` (or `evidence-kit post --target …`):
 
-`--target body` puts the section in the PR description instead (between
-`<!-- evidence-kit:start -->` and `<!-- evidence-kit:end -->` markers).
+- `artifact` (default): a pull request artifact named "Evidence"
+  (`post.artifact_name`). Pull request artifacts are a GitHub public preview:
+  Markdown documents on the PR, kept in versions, each tied to a commit. `post`
+  writes one with `PUT /repos/{owner}/{repo}/pulls/{n}/artifacts/Evidence`,
+  linked to the PR head commit, so every post replaces it. An artifact is
+  Markdown only, so `post` first uploads each video and image to GitHub's
+  attachment storage (the same request `gh --attach` makes) and links the
+  uploaded URL. If GitHub refuses the artifact, `post` warns with the HTTP
+  error and posts a comment instead, reusing the files it already uploaded.
+  This happens when the repo does not have the feature, the token may not
+  write artifacts, or the preview API changed. After an artifact, `post`
+  deletes this poster's older evidence comments.
+- `comment`: `gh pr comment --body-file … --attach …`. gh (2.99 or later)
+  uploads each file and rewrites the reference to the uploaded URL, so videos
+  play inline and images show inline. evidence-kit re-reads the comment, fixes
+  any reference gh appended instead of rewriting, then deletes the previous
+  evidence comment.
+- `body`: a section of the PR description, between
+  `<!-- evidence-kit:start -->` and `<!-- evidence-kit:end -->`.
+
+Nothing is committed to the repo, so media costs no git storage.
 
 ## Tokens
 
@@ -43,9 +56,10 @@ with the URL; avoid sensitive content there.
 
 `templates/workflows/evidence-gate.yml` (installed by `evidence-kit init --ci`)
 runs `evidence-kit check --set-status` on every PR event and every PR comment.
-It sets a commit status named `evidence` on the PR head:
+It reads evidence comments, the PR description and pull request artifacts, and
+sets a commit status named `evidence` on the PR head:
 
-- failure — no evidence comment, evidence for an older commit
+- failure — no evidence, evidence for an older commit
   (`gate.require_current`), or a FAILED claim (unless `gate.allow_failed`);
 - success — current evidence with no FAILED claims, a `none` entry, or the
   `no-evidence` label on the PR.
@@ -59,3 +73,21 @@ status; the status is what changes. GitHub lets you pick `evidence` as a
 required check only after it has reported once, so let the gate run on one PR
 first. The gate needs only the built-in token. It reads its settings from the default branch's
 `.evidence.json`, so a PR cannot loosen its own gate.
+
+### Artifacts and the gate
+
+GitHub sends no event when an artifact is written, so the gate workflow does
+not run after an artifact post by itself. Three things cover it:
+
+1. `post` runs the gate check after it writes the artifact and sets the
+   `evidence` status. It uses the base branch's gate settings, like the gate
+   workflow. This needs a token that may write commit statuses: a classic token
+   with `repo`, or a fine-grained token with "Commit statuses: write". Without
+   that, `post` warns and the status stays as it was.
+2. The agent workflow runs `evidence-kit check --set-status` as its last step,
+   with the workflow's own token.
+3. Anyone can run the gate by hand: Actions → evidence-gate → Run workflow,
+   with the PR number.
+
+If the gate cannot read artifacts (an HTTP error), it goes on with comments and
+the description, and its "no evidence" reason names the error.

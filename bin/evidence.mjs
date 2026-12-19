@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { abBenchmark } from "../lib/bench.mjs";
 import { classify } from "../lib/classify.mjs";
-import { loadConfig, CONFIG_FILE } from "../lib/config.mjs";
+import { baseGateConfig, loadConfig, CONFIG_FILE } from "../lib/config.mjs";
 import { run, shellQuote, which } from "../lib/exec.mjs";
 import { checkPr } from "../lib/gate.mjs";
 import {
@@ -72,7 +72,7 @@ Managing entries
 
 Publishing
   render [--out FILE]                    Print the Evidence markdown
-  post [--pr N] [--target comment|body] [--dry-run]
+  post [--pr N] [--target artifact|comment|body] [--dry-run]
                                          Post or refresh the Evidence on the PR
   check [--pr N] [--repo O/R] [--set-status]
                                          CI gate: fail unless current evidence is posted
@@ -149,7 +149,7 @@ function warnProse(entries) {
       any = true;
     }
   }
-  if (any) log("The comment is for a reviewer who has not read the code. See skills/prove-pr/references/writing.md.");
+  if (any) log("The evidence is for a reviewer who has not read the code. See skills/prove-pr/references/writing.md.");
 }
 
 const commands = {
@@ -536,13 +536,14 @@ const commands = {
 
   async post(argv) {
     const { values } = parse(argv, { pr: { type: "string" }, target: { type: "string" }, "dry-run": { type: "boolean" } });
+    if (values.target && !["artifact", "comment", "body"].includes(values.target)) throw new Error(`--target must be artifact, comment or body, not "${values.target}".`);
     const root = repoRoot();
     const config = loadConfig(root);
     const manifest = loadManifest(root);
     if (!manifest || !manifest.entries.length) throw new Error("No evidence recorded for this branch. Record some, or run `evidence-kit none --reason …`.");
     const head = headSha(root);
     if (manifest.head !== head) {
-      log(`warning: evidence was last updated at ${manifest.head.slice(0, 7)}, HEAD is ${head.slice(0, 7)}; entries from older commits are marked in the comment`);
+      log(`warning: evidence was last updated at ${manifest.head.slice(0, 7)}, HEAD is ${head.slice(0, 7)}; entries from older commits are marked in the evidence`);
     }
     manifest.head = head;
     const pending = manifest.entries.filter((e) => ["video", "screenshots"].includes(e.kind) && e.status === "NOT-EVIDENCED" && /not reviewed|review the|Nobody has reviewed/.test(e.reason ?? ""));
@@ -553,6 +554,8 @@ const commands = {
       manifest,
       pr: values.pr ? Number(values.pr) : null,
       target: values.target ?? config.post.target,
+      artifactName: config.post.artifact_name,
+      gate: baseGateConfig(root, config),
       dryRun: values["dry-run"],
       maxTranscriptLines: config.transcript.max_lines,
       log,
@@ -561,7 +564,9 @@ const commands = {
     if (report.attach_skipped) log(`warning: media not attached: ${report.attach_skipped}`);
     if (report.unresolved?.length) log(`warning: some media references did not resolve: ${report.unresolved.join(", ")}`);
     if (values["dry-run"]) return out(values.json ? report : report.markdown, values.json);
-    out(values.json ? report : `Posted evidence to PR #${report.pr}${report.url ? `: ${report.url}` : ""}`, values.json);
+    const where = { artifact: `as the "${config.post.artifact_name}" artifact`, comment: "as a comment", body: "in the description" }[report.where] ?? "";
+    out(values.json ? report : `Posted evidence to PR #${report.pr} ${where}${report.url ? `: ${report.url}` : ""}`.replace(/ {2,}/g, " "), values.json);
+    if (report.gate && !values.json) out(`Gate: ${report.gate.state}. ${report.gate.reason}`);
   },
 
   async check(argv) {
@@ -577,7 +582,7 @@ const commands = {
     let slug = values.repo ?? process.env.GITHUB_REPOSITORY ?? (root ? originSlug(root) : null);
     if (!pr && process.env.GITHUB_EVENT_PATH && fs.existsSync(process.env.GITHUB_EVENT_PATH)) {
       const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
-      pr = event.pull_request?.number ?? (event.issue?.pull_request ? event.issue.number : null);
+      pr = event.pull_request?.number ?? (event.issue?.pull_request ? event.issue.number : null) ?? (event.inputs?.pr ? Number(event.inputs.pr) : null);
     }
     if (!pr || !slug) throw new Error("Pass --pr and --repo (or run inside GitHub Actions on a pull_request or issue_comment event).");
     const result = checkPr({ slug, pr, gate: config.gate, setStatus: values["set-status"], cwd: root ?? process.cwd() });

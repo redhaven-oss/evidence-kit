@@ -13,7 +13,7 @@ if (!state || (!state.optedIn && !state.manifest)) process.exit(0);
 
 let note = null;
 if (created) {
-  note = `The PR is open. Publish its evidence now with \`${CLI} post\` (it uploads videos and screenshots inline and replaces any earlier evidence comment).`;
+  note = `The PR is open. Publish its evidence now with \`${CLI} post\` (it posts the "Evidence" pull request artifact, or a comment when the repo has no artifacts, with videos and screenshots inline, and replaces any earlier evidence).`;
 } else if (state.manifest && state.manifest.entries.some((e) => !isFresh(e, state.head, state.root))) {
   const stale = state.manifest.entries.filter((e) => !isFresh(e, state.head, state.root)).map((e) => e.id);
   note = `You pushed ${state.head.slice(0, 7)}; the new commits changed what ${stale.join(", ")} cover. If the PR is open, re-record those (follow evidence-kit:prove-pr) and run \`${CLI} post\` so the evidence gate sees current evidence.`;

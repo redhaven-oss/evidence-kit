@@ -1,6 +1,6 @@
 # Writing the evidence
 
-The person who reads the Evidence comment is a reviewer. They know the product.
+The person who reads the evidence is a reviewer. They know the product.
 They have not read the code, and they may not read English as a first
 language. Write so that they understand each claim in one read.
 
@@ -11,7 +11,7 @@ names that the reviewer knows are fine.
 
 ## What evidence-kit does for you
 
-The comment has layers, so you do not write the technical parts:
+The evidence has layers, so you do not write the technical parts:
 
 1. A verdict in bold, for example **1 claim failed.** 2 claims are proven.
 2. A table with one row per claim and its result.

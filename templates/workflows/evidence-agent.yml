@@ -24,6 +24,14 @@ concurrency:
   group: evidence-agent-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# GITHUB_TOKEN is used only by checkout and by the last step, which updates the
+# gate's commit status. The agent posts with EVIDENCE_GH_TOKEN.
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  statuses: write
+
 jobs:
   evidence:
     # Never run with secrets on PRs from forks, and wait until a draft is ready.
@@ -99,3 +107,17 @@ jobs:
             --plugin-dir "$RUNNER_TEMP/evidence-kit" \
             --permission-mode acceptEdits \
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep"
+
+      # Evidence posted as a pull request artifact fires no event, so the gate
+      # workflow does not run again by itself. `post` updates the "evidence"
+      # status when its token may; this step makes sure, with this workflow's
+      # own token and the base branch's gate settings, as the gate workflow does.
+      - name: Gate
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/gate"
+          git show "origin/${{ github.event.pull_request.base.ref }}:.evidence.json" > "$RUNNER_TEMP/gate/.evidence.json" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/gate/.evidence.json"
+          cd "$RUNNER_TEMP/gate"
+          evidence-kit check --repo "${{ github.repository }}" --pr ${{ github.event.pull_request.number }} --set-status

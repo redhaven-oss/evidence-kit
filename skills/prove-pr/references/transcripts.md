@@ -2,7 +2,7 @@
 
 `evidence-kit run` runs one shell command from the repo root, captures stdout
 and stderr in order, strips terminal colors, masks secrets, and stores the
-command, output, exit code and duration. The comment shows it as a code block,
+command, output, exit code and duration. The evidence shows it as a code block,
 folded when it is longer than 20 lines.
 
 ```bash
