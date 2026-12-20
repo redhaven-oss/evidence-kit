@@ -1,0 +1,133 @@
+# Example: let a headless OpenAI Codex agent record and post evidence on every
+# PR, with no human in the loop. Adapt the "App dependencies and services" step
+# and .evidence.json → app to your stack. (evidence-agent.yml in evidence-kit
+# is the same job with Claude Code.)
+#
+# Codex runs through OpenAI's codex-action. The action keeps the OpenAI key in a
+# proxy and removes sudo before Codex starts, so Codex cannot read the key. The
+# sudo removal lasts for the rest of the job: steps after the agent step must not
+# need sudo, Docker or other root-owned sockets.
+#
+# Secrets:
+#   OPENAI_API_KEY        for Codex. Runs are billed at OpenAI API prices.
+#   EVIDENCE_GH_TOKEN     a personal access token (classic, or fine-grained with
+#                         Contents, Pull requests and Issues read/write on this
+#                         repo), ideally from a dedicated bot account added as a
+#                         collaborator with Write access. GitHub's attachment
+#                         upload rejects the Actions GITHUB_TOKEN and other App
+#                         installation tokens, so inline videos and images need
+#                         a personal token.
+#
+# Requires gh 2.99+ for `gh pr comment --attach`; the Tools step upgrades gh if
+# the runner's copy is older.
+name: evidence-agent
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: evidence-agent-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# GITHUB_TOKEN is used only by checkout and by the last step, which updates the
+# gate's commit status. The agent posts with EVIDENCE_GH_TOKEN.
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  statuses: write
+
+jobs:
+  evidence:
+    # Never run with secrets on PRs from forks, and wait until a draft is ready.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          # gh 2.99+ is needed for --attach (inline video and image upload).
+          if ! printf '2.99.0\n%s\n' "$(gh --version | head -1 | awk '{print $3}')" | sort -V -C; then
+            echo "gh is older than 2.99; installing the current release from cli.github.com"
+            curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+              | sudo dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg
+            echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+              | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+            sudo apt-get update && sudo apt-get install -y gh
+          fi
+          gh --version
+          git clone --depth 1 https://github.com/redhaven-oss/evidence-kit "$RUNNER_TEMP/evidence-kit"
+          npm install -g "$RUNNER_TEMP/evidence-kit"
+          evidence-kit --version
+
+      # Install the app's dependencies here, before the browser: when the repo
+      # has its own Playwright, `ui install` installs the Chromium build that
+      # matches it, and recordings use it. Also start whatever the app needs (a
+      # database, a cache, seed data, test users). The agent starts the app
+      # itself from .evidence.json → app.start.
+      # - name: App dependencies and services
+      #   run: |
+      #     npm ci
+      #     docker compose up -d db redis
+      #     npm run db:migrate && npm run db:seed
+
+      # Only needed for repos with UI changes. Installs Chromium (and its system
+      # libraries) for the repo's own Playwright, or a separate Playwright into
+      # .evidence/tools if the repo has none.
+      - name: Browser
+        run: evidence-kit ui install --with-deps
+
+      - name: Git identity
+        run: |
+          git config user.name "evidence-bot"
+          git config user.email "evidence-bot@users.noreply.github.com"
+
+      - name: Record and post evidence
+        uses: openai/codex-action@v1
+        env:
+          GH_TOKEN: ${{ secrets.EVIDENCE_GH_TOKEN }}
+          CI: "true"
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          # The agent needs the network (gh, the app it starts, package installs),
+          # which the :workspace profile blocks. Full access is acceptable here
+          # because fork PRs never reach this job, and drop-sudo still applies.
+          sandbox: danger-full-access
+          safety-strategy: drop-sudo
+          # The action runs only for PR authors with write access. Add bot authors
+          # (an agent that opens PRs) with allow-bot-users if you need them.
+          prompt: |
+            You are running unattended in CI for PR #${{ github.event.pull_request.number }}.
+            Read ${{ runner.temp }}/evidence-kit/skills/prove-pr/SKILL.md and follow it end to end
+            for this branch against ${{ github.event.pull_request.base.ref }}: classify, record
+            evidence, review every artifact yourself (open each preview image with view_image),
+            then run evidence-kit post --pr ${{ github.event.pull_request.number }}. The files the
+            skill names under references/ are in the same folder as SKILL.md.
+            Do not push commits. Do not ask questions; decide and note your decisions in the evidence.
+
+      # Evidence posted as a pull request artifact fires no event, so the gate
+      # workflow does not run again by itself. `post` updates the "evidence"
+      # status when its token may; this step makes sure, with this workflow's
+      # own token and the base branch's gate settings, as the gate workflow does.
+      - name: Gate
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/gate"
+          git show "origin/${{ github.event.pull_request.base.ref }}:.evidence.json" > "$RUNNER_TEMP/gate/.evidence.json" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/gate/.evidence.json"
+          cd "$RUNNER_TEMP/gate"
+          evidence-kit check --repo "${{ github.repository }}" --pr ${{ github.event.pull_request.number }} --set-status

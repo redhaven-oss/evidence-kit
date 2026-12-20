@@ -59,7 +59,7 @@ or an error page as evidence.
    `--color-scheme dark`.
 3. It renders an H.264 MP4 under the size limit (10 MB by default) and prints
    preview frames: the final frame, mid-caption frames, and redaction frames.
-   **Open every preview with the Read tool** and check:
+   **Open every preview image and look at it** (Read in Claude Code, `view_image` in Codex) and check:
    - the claimed result is on screen in the final frame;
    - captions are readable and match what happens;
    - no error toast, spinner stuck forever, or blank page;

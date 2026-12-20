@@ -92,8 +92,8 @@ Videos and screenshots start as NOT-EVIDENCED until you review them (step 3).
 
 This replaces human approval, so do it every time:
 
-- **Video:** `ui record` prints preview frames. Open each PNG with the Read
-  tool. Confirm the frames show the claimed state, captions are legible, the
+- **Video:** `ui record` prints preview frames. Open each PNG and look at
+  it (the Read tool in Claude Code, `view_image` in Codex). Confirm the frames show the claimed state, captions are legible, the
   app shows no error toasts or blank screens, and anything sensitive is
   covered by a redaction. Then mark it, with one `--reason` for each step that
   the frames show, in order:

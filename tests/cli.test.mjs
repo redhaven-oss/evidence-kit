@@ -222,6 +222,25 @@ test("init merges .claude/settings.json, adds the AGENTS.md rule, and copies wor
   }
 });
 
+test("init --agent codex installs the Codex agent workflow", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ek-init-"));
+  try {
+    sh("git init -q -b main", dir);
+    const r = ek(["init", "--with-agent", "--agent", "codex"], {}, dir);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /needs the OPENAI_API_KEY and EVIDENCE_GH_TOKEN secrets/);
+    const wf = fs.readFileSync(path.join(dir, ".github", "workflows", "evidence-agent.yml"), "utf8");
+    assert.match(wf, /uses: openai\/codex-action@v1/);
+    assert.match(wf, /\$\{\{ runner\.temp \}\}\/evidence-kit\/skills\/prove-pr\/SKILL\.md/);
+    assert.doesNotMatch(wf, /claude -p|ANTHROPIC_API_KEY|claude-code/);
+    const bad = ek(["init", "--with-agent", "--agent", "gpt"], {}, dir);
+    assert.equal(bad.code, 1);
+    assert.match(bad.err, /--agent must be claude or codex/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("init leaves an unparseable .claude/settings.json alone and creates AGENTS.md", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ek-init-"));
   try {

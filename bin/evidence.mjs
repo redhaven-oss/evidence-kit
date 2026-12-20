@@ -78,7 +78,8 @@ Publishing
                                          CI gate: fail unless current evidence is posted
                                          (with --set-status the "evidence" status carries
                                          the result; exits 1 only if it cannot be set)
-  init [--ci] [--with-agent] [--force]   Add .evidence.json, .gitignore entry, .claude/settings.json
+  init [--ci] [--with-agent] [--agent claude|codex] [--force]
+                                         Add .evidence.json, .gitignore entry, .claude/settings.json
                                          (enables the plugin), the rule in AGENTS.md; --ci adds the
                                          gate workflow, --with-agent the agent workflow
 
@@ -601,7 +602,10 @@ const commands = {
   },
 
   async init(argv) {
-    const { values } = parse(argv, { ci: { type: "boolean" }, "with-agent": { type: "boolean" }, force: { type: "boolean" } });
+    const { values } = parse(argv, { ci: { type: "boolean" }, "with-agent": { type: "boolean" }, agent: { type: "string" }, force: { type: "boolean" } });
+    const agent = values.agent ?? "claude";
+    const AGENTS = { claude: { template: "evidence-agent.yml", secret: "ANTHROPIC_API_KEY" }, codex: { template: "evidence-agent-codex.yml", secret: "OPENAI_API_KEY" } };
+    if (!AGENTS[agent]) throw new Error(`--agent must be claude or codex, not "${agent}".`);
     const root = repoRoot();
     const done = [];
     const cfg = path.join(root, CONFIG_FILE);
@@ -617,19 +621,19 @@ const commands = {
     }
     done.push(...initClaudeSettings(root, values.force));
     done.push(...initAgentsMd(root, values.force));
-    const workflows = [];
-    if (values.ci) workflows.push("evidence-gate.yml");
-    if (values["with-agent"]) workflows.push("evidence-agent.yml");
-    for (const name of workflows) {
+    const workflows = []; // [template, installed name]
+    if (values.ci) workflows.push(["evidence-gate.yml", "evidence-gate.yml"]);
+    if (values["with-agent"]) workflows.push([AGENTS[agent].template, "evidence-agent.yml"]);
+    for (const [template, name] of workflows) {
       const rel = path.join(".github", "workflows", name);
       const dest = path.join(root, rel);
       if (!fs.existsSync(dest) || values.force) {
         fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.copyFileSync(path.join(KIT_ROOT, "templates", "workflows", name), dest);
+        fs.copyFileSync(path.join(KIT_ROOT, "templates", "workflows", template), dest);
         done.push(`wrote ${rel}`);
       }
     }
-    if (values["with-agent"]) done.push("evidence-agent.yml needs the ANTHROPIC_API_KEY and EVIDENCE_GH_TOKEN secrets (see its header)");
+    if (values["with-agent"]) done.push(`evidence-agent.yml needs the ${AGENTS[agent].secret} and EVIDENCE_GH_TOKEN secrets (see its header)`);
     if (!fs.existsSync(path.join(root, "CLAUDE.md"))) done.push("Claude Code reads CLAUDE.md, not AGENTS.md: if you add a CLAUDE.md, put `@AGENTS.md` in it");
     out(done.map((d) => `- ${d}`).join("\n"));
   },
