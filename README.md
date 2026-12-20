@@ -1,4 +1,4 @@
-<img width="1734" height="907" alt="Evidence Kit Pull Request Report" src="https://github.com/user-attachments/assets/4be626a7-8ccb-4542-b229-6a729478f70b" />
+<img width="1734" height="907" alt="Evidence Kit Pull Request Report" src="https://github.com/user-attachments/assets/f7417690-36e5-45eb-aeee-e86bfb7f58f2" />
 
 Every pull request gets evidence that the change works, posted on the PR where
 reviewers already are, without anyone checking out the branch. It is built for
