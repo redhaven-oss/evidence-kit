@@ -132,9 +132,14 @@ an example job that runs Claude Code headless on each non-draft PR with this
 plugin, records the evidence and posts it. For OpenAI Codex, run
 `init --with-agent --agent codex`: it installs
 `templates/workflows/evidence-agent-codex.yml`, the same job with Codex run by
-OpenAI's [`codex-action`](https://github.com/openai/codex-action), on the
-`gpt-6.2-sol` model (change `model` in the workflow to use another). It needs
-two secrets:
+OpenAI's [`codex-action`](https://github.com/openai/codex-action).
+
+The Claude Code job uses the latest Opus model (Claude Code's `opus` alias),
+and the Codex job uses `gpt-6.2-sol`. To use another model, set the
+`EVIDENCE_AGENT_MODEL` repository variable (Settings → Secrets and variables →
+Actions → Variables) to a model name the agent accepts.
+
+It needs two secrets:
 
 - `ANTHROPIC_API_KEY` for Claude Code, or `OPENAI_API_KEY` for Codex.
 - `EVIDENCE_GH_TOKEN`, a personal access token used for posting. GitHub's

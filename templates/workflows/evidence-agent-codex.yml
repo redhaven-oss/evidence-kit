@@ -102,10 +102,10 @@ jobs:
           CI: "true"
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          # Set the EVIDENCE_AGENT_MODEL repository variable to use another model.
           # In a test on a real repo, gpt-6.2-sol proved its claims as specifically
           # as gpt-6.3-astra (Codex's default) for about a third of the cost.
-          # Change it to suit your repo; leave it out for Codex's default.
-          model: gpt-6.2-sol
+          model: ${{ vars.EVIDENCE_AGENT_MODEL || 'gpt-6.2-sol' }}
           # The agent needs the network (gh, the app it starts, package installs),
           # which the :workspace profile blocks. Full access is acceptable here
           # because fork PRs never reach this job, and drop-sudo still applies.

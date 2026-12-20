@@ -222,6 +222,12 @@ test("init merges .claude/settings.json, adds the AGENTS.md rule, and copies wor
   }
 });
 
+test("the Claude agent workflow runs the latest Opus unless EVIDENCE_AGENT_MODEL is set", () => {
+  const yml = fs.readFileSync(path.join(KIT, "templates", "workflows", "evidence-agent.yml"), "utf8");
+  assert.match(yml, /^ {10}EVIDENCE_AGENT_MODEL: \$\{\{ vars\.EVIDENCE_AGENT_MODEL \|\| 'opus' \}\}$/m);
+  assert.match(yml, /^ {12}--model "\$EVIDENCE_AGENT_MODEL" \\$/m);
+});
+
 test("init --agent codex installs the Codex agent workflow", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ek-init-"));
   try {
@@ -231,7 +237,7 @@ test("init --agent codex installs the Codex agent workflow", () => {
     assert.match(r.out, /needs the OPENAI_API_KEY and EVIDENCE_GH_TOKEN secrets/);
     const wf = fs.readFileSync(path.join(dir, ".github", "workflows", "evidence-agent.yml"), "utf8");
     assert.match(wf, /uses: openai\/codex-action@v1/);
-    assert.match(wf, /^ {10}model: gpt-6\.2-sol$/m);
+    assert.match(wf, /^ {10}model: \$\{\{ vars\.EVIDENCE_AGENT_MODEL \|\| 'gpt-6\.2-sol' \}\}$/m);
     assert.match(wf, /\$\{\{ runner\.temp \}\}\/evidence-kit\/skills\/prove-pr\/SKILL\.md/);
     assert.doesNotMatch(wf, /claude -p|ANTHROPIC_API_KEY|claude-code/);
     const bad = ek(["init", "--with-agent", "--agent", "gpt"], {}, dir);

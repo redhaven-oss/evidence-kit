@@ -89,6 +89,9 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ secrets.EVIDENCE_GH_TOKEN }}
+          # "opus" is Claude Code's alias for the latest Opus model. Set the
+          # EVIDENCE_AGENT_MODEL repository variable to use another model.
+          EVIDENCE_AGENT_MODEL: ${{ vars.EVIDENCE_AGENT_MODEL || 'opus' }}
           CI: "true"
         run: |
           git config user.name "evidence-bot"
@@ -105,6 +108,7 @@ jobs:
              every artifact yourself, then run evidence-kit post --pr ${{ github.event.pull_request.number }}. \
              Do not push commits. Do not ask questions; decide and note your decisions in the evidence." \
             --plugin-dir "$RUNNER_TEMP/evidence-kit" \
+            --model "$EVIDENCE_AGENT_MODEL" \
             --permission-mode acceptEdits \
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep"
 
