@@ -75,13 +75,14 @@ Publishing
   post [--pr N] [--target artifact|comment|body] [--dry-run]
                                          Post or refresh the Evidence on the PR
   check [--pr N] [--repo O/R] [--set-status]
-                                         CI gate: fail unless current evidence is posted
-                                         (with --set-status the "evidence" status carries
-                                         the result; exits 1 only if it cannot be set)
+                                         Check that current evidence is posted; exits 1 if not.
+                                         With --set-status, report it as the "evidence"
+                                         status (pending when missing or stale, failure for
+                                         a failed claim); exits 1 only if it cannot be set
   init [--ci] [--with-agent] [--agent claude|codex] [--force]
                                          Add .evidence.json, .gitignore entry, .claude/settings.json
                                          (enables the plugin), the rule in AGENTS.md; --ci adds the
-                                         gate workflow, --with-agent the agent workflow
+                                         evidence status workflow, --with-agent the agent workflow
 
 Common options: --base BRANCH (default from .evidence.json, else main), --files a,b
 (the files a claim covers, used for staleness), --id ID, --rerun CMD, --json`;
@@ -567,7 +568,7 @@ const commands = {
     if (values["dry-run"]) return out(values.json ? report : report.markdown, values.json);
     const where = { artifact: `as the "${config.post.artifact_name}" artifact`, comment: "as a comment", body: "in the description" }[report.where] ?? "";
     out(values.json ? report : `Posted evidence to PR #${report.pr} ${where}${report.url ? `: ${report.url}` : ""}`.replace(/ {2,}/g, " "), values.json);
-    if (report.gate && !values.json) out(`Gate: ${report.gate.state}. ${report.gate.reason}`);
+    if (report.gate && !values.json) out(`Evidence status: ${report.gate.state}. ${report.gate.reason}`);
   },
 
   async check(argv) {
@@ -588,8 +589,8 @@ const commands = {
     if (!pr || !slug) throw new Error("Pass --pr and --repo (or run inside GitHub Actions on a pull_request or issue_comment event).");
     const result = checkPr({ slug, pr, gate: config.gate, setStatus: values["set-status"], cwd: root ?? process.cwd() });
     if (values.json) out(result, true);
-    else out(`${result.ok ? "PASS" : "FAIL"}: ${result.reason}${result.url ? ` (${result.url})` : ""}`);
-    // With --set-status the commit status is the gate, so the job itself only
+    else out(`${{ success: "PASS", pending: "PENDING", failure: "FAIL" }[result.state]}: ${result.reason}${result.url ? ` (${result.url})` : ""}`);
+    // With --set-status the commit status carries the result, so the job itself only
     // fails when the status could not be written. Otherwise the first run on a
     // new PR (before evidence is posted) would leave a red job that the later
     // issue_comment run, which is not attached to the PR, can never clear.

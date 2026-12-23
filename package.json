@@ -1,6 +1,6 @@
 {
   "name": "evidence-kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Attach review-ready evidence to every pull request: demo videos, A/B benchmarks, fail-before/pass-after tests and transcripts.",
   "license": "MIT",
   "type": "module",

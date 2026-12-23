@@ -227,11 +227,11 @@ test("gate evaluate", () => {
   const head = "c".repeat(40);
   const gate = { require_current: true, allow_failed: false, skip_label: "no-evidence" };
   const comment = (h, statuses) => ({ body: `<!-- evidence-kit:v1 head=${h} statuses=${statuses} -->\n## Evidence`, html_url: "u", created_at: "2026-01-01" });
-  assert.equal(evaluate({ prHead: head, comments: [], gate }).ok, false);
+  assert.equal(evaluate({ prHead: head, comments: [], gate }).state, "pending");
   assert.equal(evaluate({ prHead: head, labels: ["no-evidence"], comments: [], gate }).ok, true);
   assert.equal(evaluate({ prHead: head, comments: [comment(head, "PROVEN,MEASURED")], gate }).ok, true);
-  assert.equal(evaluate({ prHead: head, comments: [comment("d".repeat(40), "PROVEN")], gate }).ok, false);
-  assert.equal(evaluate({ prHead: head, comments: [comment(head, "PROVEN,FAILED")], gate }).ok, false);
+  assert.equal(evaluate({ prHead: head, comments: [comment("d".repeat(40), "PROVEN")], gate }).state, "pending");
+  assert.equal(evaluate({ prHead: head, comments: [comment(head, "PROVEN,FAILED")], gate }).state, "failure");
   assert.equal(evaluate({ prHead: head, comments: [comment(head, "PROVEN,FAILED")], gate: { ...gate, allow_failed: true } }).ok, true);
   assert.equal(evaluate({ prHead: head, comments: [comment(head, "SKIPPED")], gate }).reason, "No evidence is needed for this change.");
 });

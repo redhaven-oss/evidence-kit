@@ -130,18 +130,18 @@ test("check fails when the PR head moved on", () => {
   fs.writeFileSync(stateFile, JSON.stringify(s));
   const bad = ek(["check", "--pr", "1", "--repo", "o/r"]);
   assert.equal(bad.code, 1);
-  assert.match(bad.out, /^FAIL: The evidence is for an older commit/);
+  assert.match(bad.out, /^PENDING: The evidence is for an older commit/);
 });
 
-test("check --set-status exits 0 on stale evidence and records a failure status", () => {
+test("check --set-status exits 0 on stale evidence and records a pending status", () => {
   // Continues from the previous test: the PR head no longer matches the evidence.
   const before = state().statuses.length;
   const res = ek(["check", "--pr", "1", "--repo", "o/r", "--set-status"]);
   assert.equal(res.code, 0, res.out + res.err);
-  assert.match(res.out, /^FAIL: The evidence is for an older commit/);
+  assert.match(res.out, /^PENDING: The evidence is for an older commit/);
   const s = state();
   assert.equal(s.statuses.length, before + 1);
-  assert.equal(s.statuses.at(-1).state, "failure");
+  assert.equal(s.statuses.at(-1).state, "pending");
   assert.equal(s.statuses.at(-1).context, "evidence");
 });
 
@@ -173,14 +173,31 @@ test("none clears other entries", () => {
   assert.equal(st.entries[0].kind, "none");
 });
 
-test("hooks block gh pr create until evidence exists", () => {
+test("no hook blocks; after gh pr create the agent hears what is missing", () => {
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(KIT, "hooks", "hooks.json"), "utf8"));
+  assert.deepEqual(Object.keys(hooks).sort(), ["PostToolUse", "SessionStart"]);
+  const afterCreate = () => {
+    const input = JSON.stringify({ tool_name: "Bash", tool_input: { command: "gh pr create --fill" }, cwd: repo });
+    const res = spawnSync(process.execPath, [path.join(KIT, "hooks", "post-tool.mjs")], { input, encoding: "utf8" });
+    assert.equal(res.status, 0, res.stderr);
+    return JSON.parse(res.stdout).hookSpecificOutput.additionalContext;
+  };
   ek(["clean"]);
-  const input = JSON.stringify({ tool_name: "Bash", tool_input: { command: "gh pr create --fill" }, cwd: repo });
-  const res = spawnSync(process.execPath, [path.join(KIT, "hooks", "pre-tool.mjs")], { input, encoding: "utf8" });
-  assert.match(res.stdout, /"permissionDecision":"deny"/);
+  assert.match(afterCreate(), /this branch has no evidence/);
   ek(["none", "--reason", "Docs only"]);
-  const ok = spawnSync(process.execPath, [path.join(KIT, "hooks", "pre-tool.mjs")], { input, encoding: "utf8" });
-  assert.equal(ok.stdout, "");
+  assert.match(afterCreate(), /Publish its evidence now/);
+  const [manifest] = fs.globSync(path.join(repo, ".evidence", "branches", "*", "manifest.json"));
+  const saved = fs.readFileSync(manifest, "utf8");
+  const edit = (patch) => {
+    const m = JSON.parse(saved);
+    Object.assign(m.entries[0], patch);
+    fs.writeFileSync(manifest, JSON.stringify(m));
+  };
+  edit({ head: "f".repeat(40) });
+  assert.match(afterCreate(), /later commits changed what/);
+  edit({ kind: "video", status: "NOT-EVIDENCED", reason: "not reviewed yet" });
+  assert.match(afterCreate(), /nobody has reviewed/);
+  fs.writeFileSync(manifest, saved);
 });
 
 test("init merges .claude/settings.json, adds the AGENTS.md rule, and copies workflows", () => {
@@ -275,7 +292,7 @@ function resetPr() {
 
 const lastCall = (pred) => state().calls.filter(pred).at(-1);
 
-test("post writes a pull request artifact, with uploaded media, and updates the gate itself", () => {
+test("post writes a pull request artifact, with uploaded media, and updates the evidence status itself", () => {
   resetPr();
   const png = path.join(repo, "art.png");
   fs.writeFileSync(png, Buffer.from("89504e470d0a1a0a", "hex"));
@@ -288,7 +305,7 @@ test("post writes a pull request artifact, with uploaded media, and updates the 
   const p = ek(["post"], { GH_SHIM_ARTIFACTS: "on" });
   assert.equal(p.code, 0, p.err);
   assert.match(p.out, /as the "Evidence" artifact/);
-  assert.match(p.out, /Gate: success\./);
+  assert.match(p.out, /Evidence status: success\./);
   let s = state();
   assert.equal(s.artifacts.length, 1);
   assert.equal(s.artifacts[0].name, "Evidence");

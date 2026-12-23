@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: true
 
 # GITHUB_TOKEN is used only by checkout and by the last step, which updates the
-# gate's commit status. The agent posts with EVIDENCE_GH_TOKEN.
+# "evidence" status. The agent posts with EVIDENCE_GH_TOKEN.
 permissions:
   contents: read
   pull-requests: read
@@ -122,11 +122,11 @@ jobs:
             skill names under references/ are in the same folder as SKILL.md.
             Do not push commits. Do not ask questions; decide and note your decisions in the evidence.
 
-      # Evidence posted as a pull request artifact fires no event, so the gate
+      # Evidence posted as a pull request artifact fires no event, so the evidence-gate
       # workflow does not run again by itself. `post` updates the "evidence"
       # status when its token may; this step makes sure, with this workflow's
-      # own token and the base branch's gate settings, as the gate workflow does.
-      - name: Gate
+      # own token and the base branch's settings, as that workflow does.
+      - name: Evidence status
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}

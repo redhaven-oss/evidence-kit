@@ -25,7 +25,9 @@ output and statistics are collapsed under "Technical details". Claims and
 reasons follow writing rules based on ASD-STE100 Simplified Technical English
 (`skills/prove-pr/references/writing.md`), and evidence-kit warns about text
 that breaks them.
-A CI gate sets an `evidence` commit status you can make required.
+
+Evidence Kit helps the reviewer and never blocks a PR. An optional workflow sets
+an `evidence` commit status, so a PR with missing or outdated evidence says so.
 
 Videos and images are uploaded with `gh --attach` to GitHub's own attachment
 storage, so they play inline and cost no git storage. UI recording and
@@ -77,18 +79,30 @@ Then:
 
 1. Edit `.evidence.json`: base branch, `setup` (e.g. `npm ci`), `test`
    command, how to start the app for UI evidence, and any named benchmarks.
-2. Commit it all to the default branch. The gate reads its settings from the
-   default branch's `.evidence.json`.
-3. Create the `no-evidence` label (`gh label create no-evidence`), used to
-   skip the gate on a PR.
-4. Once the gate has run on one PR, require the `evidence` status in a ruleset
-   or branch protection. Require the status, not the `evidence-gate / gate`
-   job: the job passes whenever it could write the status, and the status is
-   what flips to green when evidence is posted. GitHub only lists a status as
-   selectable after it has reported once.
+2. Commit it all to the default branch. The status check reads its settings
+   from the default branch's `.evidence.json`.
+3. Create the `no-evidence` label (`gh label create no-evidence`), for a PR
+   that needs no evidence.
 
-A repo with `.evidence.json` is opted in: the plugin's hook blocks
-`gh pr create` until the branch has evidence for its current commit.
+The `evidence` status tells the reviewer where the PR stands:
+
+| Status | Meaning |
+|---|---|
+| Pending | No evidence is posted, or it is for an older commit |
+| Failure | A claim was tested and failed |
+| Success | Current evidence is posted, or the PR needs none |
+
+None of these stops a merge. A PR that never gets evidence stays pending, so a
+tool that waits for every status to finish keeps waiting on it: use the
+`no-evidence` label there. If your team wants to enforce evidence, that is a
+GitHub setting: require the `evidence` status in a ruleset or branch protection.
+Require the status, not the `evidence-gate / gate` job, which passes whenever it
+could write the status. GitHub lists a status there only after it has reported
+once.
+
+A repo with `.evidence.json` is opted in: the plugin asks the agent to record
+evidence before it opens a PR, and tells it what is missing right after. The
+hooks block nothing.
 
 ## How the agent uses it
 
@@ -172,8 +186,8 @@ for how the agent starts the app itself. Keep the dependencies before the
 Browser step, so the browser matches the repo's own Playwright. The job needs gh 2.99+ for `--attach` and upgrades gh if the
 runner's copy is older.
 
-The gate itself only needs the built-in `GITHUB_TOKEN`. It reads its settings
-from the default branch's `.evidence.json`, so a PR cannot loosen its own gate.
+The status check only needs the built-in `GITHUB_TOKEN`. It reads its settings
+from the default branch's `.evidence.json`, so a PR cannot loosen its own check.
 
 ## Where the evidence goes
 
@@ -190,11 +204,11 @@ from the default branch's `.evidence.json`, so a PR cannot loosen its own gate.
 - `comment`: one `## Evidence` comment, with media attached by `gh --attach`.
 - `body`: a section of the PR description.
 
-A comment triggers the gate workflow. An artifact triggers nothing, so `post`
-runs the gate check itself and sets the `evidence` status, with the base
-branch's gate settings. That needs a token that may write commit statuses
+A comment triggers the `evidence-gate` workflow. An artifact triggers nothing, so
+`post` runs the check itself and sets the `evidence` status, with the base
+branch's settings. That needs a token that may write commit statuses
 (for a fine-grained token, "Commit statuses: write"). The agent workflow also
-runs the check at its end with its own token. You can run the gate by hand
+runs the check at its end with its own token. You can run it by hand
 from the Actions tab: evidence-gate → Run workflow, with the PR number.
 
 ## What it will not do
@@ -212,8 +226,8 @@ from the Actions tab: evidence-gate → Run workflow, with the PR number.
 .claude-plugin/   plugin and marketplace manifests
 .mcp.json         open-capture MCP server (pinned checkout)
 bin/              evidence-kit CLI, open-capture MCP launcher
-lib/              capture, benchmark, regression, rendering, posting, gate
-hooks/            session note, gh pr create gate, post-push reminder
+lib/              capture, benchmark, regression, rendering, posting, status check
+hooks/            session note, reminders after opening a PR or pushing
 skills/prove-pr/  the agent workflow and per-kind references
 templates/        .evidence.json, agent rule snippet, flow example, workflows
 tests/            node --test suites (npm test)

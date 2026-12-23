@@ -1,5 +1,5 @@
 {
-  "description": "evidence-kit: tell the agent where the CLI is, require evidence before `gh pr create`, and remind it to post or refresh evidence after opening a PR or pushing.",
+  "description": "evidence-kit: tell the agent where the CLI is and to record evidence before a PR, and remind it to record, post or refresh evidence after opening a PR or pushing. No hook blocks anything.",
   "hooks": {
     "SessionStart": [
       {
@@ -9,18 +9,6 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs\"",
             "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool.mjs\"",
-            "timeout": 15
           }
         ]
       }

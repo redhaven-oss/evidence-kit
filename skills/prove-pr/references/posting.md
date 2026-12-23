@@ -1,4 +1,4 @@
-# Posting and the CI gate
+# Posting and the evidence status
 
 ## Where the evidence goes
 
@@ -52,42 +52,44 @@ Private repositories: uploaded files are only visible to people with access to
 the repo. On GitHub Enterprise Server, uploaded media can be viewed by anyone
 with the URL; avoid sensitive content there.
 
-## The gate
+## The evidence status
 
 `templates/workflows/evidence-gate.yml` (installed by `evidence-kit init --ci`)
 runs `evidence-kit check --set-status` on every PR event and every PR comment.
 It reads evidence comments, the PR description and pull request artifacts, and
 sets a commit status named `evidence` on the PR head:
 
-- failure — no evidence, evidence for an older commit
-  (`gate.require_current`), or a FAILED claim (unless `gate.allow_failed`);
+- pending — no evidence, or evidence for an older commit
+  (`gate.require_current`);
+- failure — a FAILED claim (unless `gate.allow_failed`);
 - success — current evidence with no FAILED claims, a `none` entry, or the
   `no-evidence` label on the PR.
 
-Require the `evidence` status in a ruleset or branch protection, not the
-`evidence-gate / gate` job. The job runs again on every PR comment, and those
+The status informs reviewers and blocks nothing by itself. A team that wants to
+enforce evidence can require the `evidence` status in a ruleset or branch
+protection, not the `evidence-gate / gate` job. The job runs again on every PR comment, and those
 comment-triggered runs are not attached to the PR, so the first run's result
 (before any evidence was posted) would stay on the PR. With `--set-status` the
 job exits 0 whatever the verdict and fails only if it could not write the
 status; the status is what changes. GitHub lets you pick `evidence` as a
-required check only after it has reported once, so let the gate run on one PR
-first. The gate needs only the built-in token. It reads its settings from the default branch's
-`.evidence.json`, so a PR cannot loosen its own gate.
+required check only after it has reported once, so let the workflow run on one PR
+first. The workflow needs only the built-in token. It reads its settings from the default branch's
+`.evidence.json`, so a PR cannot loosen its own check.
 
-### Artifacts and the gate
+### Artifacts and the status
 
-GitHub sends no event when an artifact is written, so the gate workflow does
+GitHub sends no event when an artifact is written, so the workflow does
 not run after an artifact post by itself. Three things cover it:
 
-1. `post` runs the gate check after it writes the artifact and sets the
-   `evidence` status. It uses the base branch's gate settings, like the gate
+1. `post` runs the check after it writes the artifact and sets the
+   `evidence` status. It uses the base branch's settings, like the
    workflow. This needs a token that may write commit statuses: a classic token
    with `repo`, or a fine-grained token with "Commit statuses: write". Without
    that, `post` warns and the status stays as it was.
 2. The agent workflow runs `evidence-kit check --set-status` as its last step,
    with the workflow's own token.
-3. Anyone can run the gate by hand: Actions → evidence-gate → Run workflow,
+3. Anyone can run it by hand: Actions → evidence-gate → Run workflow,
    with the PR number.
 
-If the gate cannot read artifacts (an HTTP error), it goes on with comments and
+If the check cannot read artifacts (an HTTP error), it goes on with comments and
 the description, and its "no evidence" reason names the error.

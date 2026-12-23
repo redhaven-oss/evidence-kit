@@ -122,8 +122,8 @@ Honesty rules:
 
 ## 4. Post
 
-Open the PR if it does not exist yet (`gh pr create …`; in repos with
-`.evidence.json` a hook blocks this until evidence exists for HEAD). Then:
+Record the evidence before you open the PR, so it is there when the reviewer
+arrives. Open the PR if it does not exist yet (`gh pr create …`). Then:
 
 ```bash
 evidence-kit post            # uses the PR for the current branch
@@ -136,15 +136,15 @@ evidence, so there is always exactly one. If the repo cannot take artifacts,
 it says so and posts one `## Evidence` comment instead; that is expected, not
 an error. The evidence starts with a plain verdict and a table of claims;
 commands and output go under a collapsed "Technical details". After an
-artifact, `post` also updates the gate's `evidence` status, because GitHub
+artifact, `post` also updates the `evidence` status, because GitHub
 sends no event for artifacts.
 Before you post, run `evidence-kit render` and fix any `writing` warnings. `--dry-run` prints the markdown without posting.
 If it warns that media could not be attached, or that it could not update the
 `evidence` status, read `references/posting.md`.
 
 After every later push to the PR, re-record the evidence the new commits
-affect and run `evidence-kit post` again. The evidence gate in CI sets the
-`evidence` status to failure when the posted evidence is for an older commit.
+affect and run `evidence-kit post` again. The `evidence`
+status goes back to pending when the posted evidence is for an older commit.
 
 ## 5. Report
 
