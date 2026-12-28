@@ -202,7 +202,7 @@ const commands = {
       const pw = await loadPlaywright(root).catch((e) => ({ error: e.message }));
       if (pw.error) add("playwright", false, pw.error);
       else add("playwright", pw.browser, pw.browser ? pw.from : `${pw.from}, but its Chromium is not installed (run evidence-kit ui install)`);
-      add(CONFIG_FILE, fs.existsSync(path.join(root, CONFIG_FILE)), fs.existsSync(path.join(root, CONFIG_FILE)) ? "found" : "missing (run evidence-kit init)");
+      add(CONFIG_FILE, fs.existsSync(path.join(root, CONFIG_FILE)), fs.existsSync(path.join(root, CONFIG_FILE)) ? "found" : "missing (run /evidence-kit:setup in Claude Code, or evidence-kit init)");
     } catch {
       add("git repository", false, "not inside a git repository");
     }

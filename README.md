@@ -36,32 +36,57 @@ pinned to one commit and fetched on first use.
 
 ## Install
 
-As a Claude Code plugin (skill, hooks and the open-capture MCP server):
+Pick one. Both set up the repository with the same files.
+
+### With Claude Code
+
+Run these inside Claude Code, in the repository:
 
 ```
 /plugin marketplace add redhaven-oss/evidence-kit
 /plugin install evidence-kit@evidence-kit
+/evidence-kit:setup
 ```
 
-Or locally: `claude --plugin-dir /path/to/evidence-kit`.
+If Claude Code asks you to run `/reload-plugins` after the install, do that
+before the last command.
 
-The CLI works on its own too, for any agent or a plain CI job:
+The plugin has the skills, the hooks, the open-capture MCP server and its own
+copy of the CLI, which Claude runs for you. It does not add an `evidence-kit`
+command to your terminal, and you do not need one. `/evidence-kit:setup` writes
+the files below and fills in `.evidence.json` from what it finds in the
+repository. Commit them, and Claude Code offers the plugin to everyone else who
+opens the repository.
+
+### With another agent, or without one
+
+Install the CLI, then run it in the repository:
 
 ```bash
-npm install -g github:redhaven-oss/evidence-kit   # provides `evidence-kit`
+npm install -g github:redhaven-oss/evidence-kit
 ```
 
-Requirements: Node 22+, git, GitHub CLI 2.99+ (for `--attach`), ffmpeg for
-video, and Playwright with Chromium for UI capture. Recordings use the repo's
-own Playwright when it has one; `evidence-kit ui install` installs the Chromium
+```bash
+evidence-kit init --ci
+```
+
+Then edit `.evidence.json`: base branch, `setup` (e.g. `npm ci`), `test`
+command, how to start the app for UI evidence, and any named benchmarks.
+
+### Requirements
+
+Node 22+, git, GitHub CLI 2.99+ (for `--attach`), ffmpeg for video, and
+Playwright with Chromium for UI capture. Recordings use the repo's own
+Playwright when it has one; `evidence-kit ui install` installs the Chromium
 that matches it (after the repo's dependencies are installed), or a separate
-Playwright when the repo has none. `evidence-kit doctor` checks all of it.
+Playwright when the repo has none. `evidence-kit doctor` checks all of it. With
+the plugin, ask Claude to run either one.
 
 ## Set up a repository
 
-```bash
-evidence-kit init --ci                # add --with-agent for the unattended agent workflow
-```
+`/evidence-kit:setup` and `evidence-kit init --ci` do the same setup. Add
+`--with-agent` to either for the workflow that records evidence in CI (see
+[Running unattended](#running-unattended)).
 
 This writes, without overwriting anything already there (`--force` does):
 
@@ -72,16 +97,14 @@ This writes, without overwriting anything already there (`--force` does):
 - the pull request evidence rule (`templates/CLAUDE.md.snippet`) in a marked
   section of `AGENTS.md`, so other agents follow it too. Claude Code reads
   `CLAUDE.md`: put `@AGENTS.md` in it, or paste the snippet there;
-- with `--ci`, `.github/workflows/evidence-gate.yml`; with `--with-agent`,
-  `.github/workflows/evidence-agent.yml`.
+- `.github/workflows/evidence-gate.yml` (the CLI needs `--ci` for it); with
+  `--with-agent`, `.github/workflows/evidence-agent.yml`.
 
 Then:
 
-1. Edit `.evidence.json`: base branch, `setup` (e.g. `npm ci`), `test`
-   command, how to start the app for UI evidence, and any named benchmarks.
-2. Commit it all to the default branch. The status check reads its settings
-   from the default branch's `.evidence.json`.
-3. Create the `no-evidence` label (`gh label create no-evidence`), for a PR
+1. Check `.evidence.json`, and commit it all to the default branch. The status
+   check reads its settings from the default branch's `.evidence.json`.
+2. Create the `no-evidence` label (`gh label create no-evidence`), for a PR
    that needs no evidence.
 
 The `evidence` status tells the reviewer where the PR stands:
@@ -106,7 +129,8 @@ hooks block nothing.
 
 ## How the agent uses it
 
-The `prove-pr` skill drives this; by hand it looks like:
+The `prove-pr` skill drives this. With the plugin, Claude runs these commands for
+you; by hand, with the CLI installed, it looks like:
 
 ```bash
 evidence-kit classify                       # what kind of evidence does this diff need?
@@ -229,6 +253,7 @@ bin/              evidence-kit CLI, open-capture MCP launcher
 lib/              capture, benchmark, regression, rendering, posting, status check
 hooks/            session note, reminders after opening a PR or pushing
 skills/prove-pr/  the agent workflow and per-kind references
+skills/setup/     /evidence-kit:setup, the repository setup in Claude Code
 templates/        .evidence.json, agent rule snippet, flow example, workflows
 tests/            node --test suites (npm test)
 ```
