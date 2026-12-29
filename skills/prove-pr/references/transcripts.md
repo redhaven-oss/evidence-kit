@@ -13,7 +13,8 @@ evidence-kit run --kind cli --claim "export --format csv writes a header row" \
 
 Status: PROVEN when the exit code matches `--expect-exit` (default 0; use
 `--expect-exit 2` for an expected error, `any` to ignore it) **and** the output
-matches `--expect-output` when given. Otherwise FAILED. Always give
+matches `--expect-output` when given. Otherwise FAILED. With `--expect-exit any`
+and no `--expect-output`, nothing is checked, so it is NOT-EVIDENCED. Always give
 `--expect-output` when the claim is about output: a zero exit code alone
 proves little, and the report then says that the run did not check the output.
 `set` can lower the status of a run but not improve it.
