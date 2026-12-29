@@ -19,6 +19,9 @@ own terminal. Run every command yourself, and do not tell them to run
    - `base`: the default branch;
    - `setup`: the command that installs dependencies;
    - `test`: the command that runs the test files put in place of `{files}`;
+   - `test_results`: the Playwright JSON or JUnit XML file that this command
+     writes, or `null` when it writes none (see
+     `${CLAUDE_PLUGIN_ROOT}/skills/prove-pr/references/results.md`);
    - `app`: how to start the app and its URL. Remove `app` when there is no web
      UI, and `credentials_file` when that file does not exist;
    - `benchmarks`: real ones the repository already has, else `[]`.

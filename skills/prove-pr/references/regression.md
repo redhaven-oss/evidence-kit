@@ -40,6 +40,10 @@ a missing import or a fixture that only exists on this branch. If it is
 unrelated, the evidence is not valid: fix the test so it only uses things that
 exist on base.
 
+When `.evidence.json` names the results file in `test_results`, `regress` also
+adds these tests to the test results in the report, on both sides, and the report
+says that they cover only some of the tests. See `results.md`.
+
 Use `--isolate-head` to run this branch's side in a clean worktree too (slower;
 use when the working tree has uncommitted or generated files that could affect
 the run).

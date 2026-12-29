@@ -20,12 +20,13 @@ import {
   removeWorktree,
   repoRoot,
 } from "../lib/git.mjs";
-import { loadManifest, manifestPath, removeEntry, saveManifest, stashMedia, upsertEntry, branchDir, SET_AFTER_RUN, STATUSES } from "../lib/manifest.mjs";
+import { loadManifest, manifestPath, newManifest, removeEntry, saveManifest, stashMedia, upsertEntry, branchDir, SET_AFTER_RUN, STATUSES } from "../lib/manifest.mjs";
 import { fitVideo, isVideo } from "../lib/media.mjs";
 import { ensureOpenCapture, openCaptureDir, OPEN_CAPTURE_COMMIT } from "../lib/opencapture.mjs";
 import { attachSupport, postEvidence } from "../lib/post.mjs";
 import { regressionCheck } from "../lib/regress.mjs";
 import { entryWarnings } from "../lib/prose.mjs";
+import { claimFromTests, dirLabels, findTest, readResults, resultsSide, storeResults, watchResults } from "../lib/results.mjs";
 import { renderManifest } from "../lib/render.mjs";
 import { captureTranscript } from "../lib/transcript.mjs";
 
@@ -49,7 +50,15 @@ Recording evidence (each adds one entry to .evidence/)
   regress --claim C --tests a,b [--test-cmd CMD] [--setup CMD] [--isolate-head]
                                          New test fails on base, passes here
   run     --kind cli|api|migration|build|test --claim C [--expect-exit 0]
-          [--expect-output RE] -- <command>  Transcript of a command
+          [--expect-output RE] [--scope all|some] -- <command>
+                                         Transcript of a command
+  results --file F [--base-file F] [--scope all|some] [--commit SHA] [--base-commit SHA]
+                                         Import the full test results (Playwright JSON or JUnit
+                                         XML). regress and run --kind test do this themselves
+                                         when .evidence.json names the file in "test_results"
+  results --claim C --test NAME [--test NAME2] [--fails-on-base]
+                                         Take a claim's status from named tests in the results.
+                                         --fails-on-base (a bug fix): they must fail on the base
   ui install [--with-deps]               Install Chromium for the repo's own Playwright, or
                                          Playwright + Chromium into .evidence/tools if it has none
   ui record --flow FILE --url URL --claim C [--name N] [--viewport 1440x900]
@@ -146,6 +155,41 @@ function addEntry(ctx, entry, values) {
   return saved;
 }
 
+/** Put test results into the manifest, and say which claims they changed. */
+function saveResults(ctx, sides, { merge = false } = {}) {
+  const manifest = loadManifest(ctx.root) ?? newManifest(ctx.root, ctx);
+  const before = new Map(manifest.entries.map((e) => [e.id, e.status]));
+  const linked = storeResults(manifest, sides, { merge });
+  manifest.head = headSha(ctx.root);
+  manifest.base = { ref: ctx.baseRef, sha: ctx.baseSha };
+  manifest.updated_at = new Date().toISOString();
+  saveManifest(ctx.root, manifest);
+  for (const e of linked) log(`updated from the test results: ${before.get(e.id)} → ${e.status} [${e.id}]`);
+  return manifest.results;
+}
+
+/** "Tests: 120 passed, 1 failed, …" for one side of the results. */
+function countTests(side) {
+  if (!side.tests.length) return "no tests ran";
+  const n = (st) => side.tests.filter((t) => t.status === st).length;
+  return `${n("passed")} passed, ${n("failed")} failed, ${n("flaky")} passed on retry, ${n("skipped")} skipped`;
+}
+
+/** The results that a test run of evidence-kit wrote. Missing ones are fine; an unreadable file is an error. */
+function saveRunResults(ctx, { head, base }, { scope, error = null }) {
+  const file = ctx.config.test_results;
+  if (error) throw new Error(`The check is recorded, but its test results are not. ${error.message}`);
+  if (!head) return file && log(`no test results: the test command did not write ${file} on this branch`);
+  const side = (read, commit) => read && resultsSide(read, { commit, scope, origin: "run" });
+  const results = saveResults(ctx, { base: side(base, ctx.baseSha), head: side(head, headSha(ctx.root)) }, { merge: true });
+  log(`test results for this branch: ${countTests(results.head)}`);
+}
+
+function parseScope(scope) {
+  if (scope && !["all", "some"].includes(scope)) throw new Error("--scope must be all or some.");
+  return scope ?? null;
+}
+
 /** Print the writing-rule warnings for entries (references/writing.md). Never blocks. */
 function warnProse(entries) {
   let any = false;
@@ -181,6 +225,7 @@ const commands = {
     if (values.json) return out({ ...manifest, current_head: head, path: manifestPath(root) }, true);
     const lines = [`Evidence for ${manifest.branch} (head ${manifest.head.slice(0, 7)}${manifest.head === head ? "" : `, HEAD is now ${head.slice(0, 7)}`}):`];
     for (const e of manifest.entries) lines.push(`  [${e.id}] ${e.status} ${e.kind}: ${e.claim}${e.head !== head ? " (older commit)" : ""}`);
+    for (const [name, side] of Object.entries(manifest.results ?? {})) lines.push(`  Test results, ${name} ${side.commit.slice(0, 7)}: ${countTests(side)}`);
     out(lines.join("\n"));
   },
 
@@ -272,19 +317,21 @@ const commands = {
     const ctx = context(values);
     const claim = requireClaim(values);
     const tests = list(values.tests);
-    const result = regressionCheck({
+    const { results, resultsError, ...result } = regressionCheck({
       root: ctx.root,
       baseSha: ctx.baseSha,
       testCommand: values["test-cmd"] ?? ctx.config.test,
       testFiles: tests,
       setup: values.setup ?? ctx.config.setup,
       headInPlace: !values["isolate-head"],
+      resultsFile: ctx.config.test_results,
       keep: values.keep,
       log,
     });
     const files = list(values.files);
     const saved = addEntry(ctx, { kind: "regression", claim, ...result, ...measured(result), files: files.length ? files : tests }, values);
     out(values.json ? saved : `${saved.status}: ${saved.reason}`, values.json);
+    saveRunResults(ctx, results, { scope: "some", error: resultsError });
   },
 
   async run(argv) {
@@ -298,6 +345,7 @@ const commands = {
       "expect-output": { type: "string" },
       "max-lines": { type: "string" },
       timeout: { type: "string" },
+      scope: { type: "string" },
     });
     const ctx = context(values);
     const claim = requireClaim(values);
@@ -307,6 +355,8 @@ const commands = {
     // quoted individually so the command runs exactly as typed.
     const command = values.cmd ?? (rest.length === 1 ? rest[0] : rest.map(shellQuote).join(" "));
     if (!command) throw new Error("Give the command after --, e.g. evidence-kit run --kind cli --claim \"…\" -- mytool export --csv");
+    const scope = parseScope(values.scope);
+    const readRun = kind === "test" && ctx.config.test_results ? watchResults(ctx.root, ctx.config.test_results) : null;
     const result = captureTranscript({
       command,
       cwd: ctx.root,
@@ -316,6 +366,50 @@ const commands = {
       timeoutMs: values.timeout ? Number(values.timeout) * 1000 : 10 * 60_000,
     });
     const saved = addEntry(ctx, { kind, claim, ...result, ...measured(result) }, values);
+    out(values.json ? saved : `${saved.status}: ${saved.reason}`, values.json);
+    if (!readRun) return;
+    let head = null;
+    let error = null;
+    try {
+      head = readRun(result.data.exit);
+    } catch (err) {
+      error = err;
+    }
+    saveRunResults(ctx, { head }, { scope, error });
+  },
+
+  async results(argv) {
+    const { values } = parse(argv, {
+      file: { type: "string" },
+      "base-file": { type: "string" },
+      commit: { type: "string" },
+      "base-commit": { type: "string" },
+      scope: { type: "string" },
+      test: { type: "string", multiple: true },
+      "fails-on-base": { type: "boolean" },
+    });
+    if (!values.file && !values["base-file"] && !values.test) throw new Error("Pass --file with a Playwright JSON or JUnit XML file, or --claim and --test for a claim from the stored results.");
+    if (values.claim && !values.test) throw new Error("Name the tests that show the claim with --test.");
+    if (values.test) requireClaim(values);
+    const ctx = context(values);
+    const scope = parseScope(values.scope);
+    const commitOf = (ref, fallback) => (ref ? git(["rev-parse", "--verify", `${ref}^{commit}`], ctx.root) : fallback);
+    const commits = { head: commitOf(values.commit, headSha(ctx.root)), base: commitOf(values["base-commit"], ctx.baseSha) };
+    // The same labels as for a run, so that tests have the same names on both sides.
+    const paths = { ...dirLabels(path.join(ctx.root, ".evidence", "worktrees", `base-${commits.base.slice(0, 7)}`)), ...dirLabels(ctx.root) };
+    const side = (file, commit) => file && resultsSide(readResults(file, { paths }), { commit, scope, origin: "import" });
+    let results = loadManifest(ctx.root)?.results;
+    if (values.file || values["base-file"]) {
+      const sides = { head: side(values.file, commits.head), base: side(values["base-file"], commits.base) };
+      results = saveResults(ctx, sides);
+      if (values.file && !values.commit && fs.statSync(values.file).mtimeMs / 1000 < Number(git(["log", "-1", "--format=%ct"], ctx.root)))
+        log("warning: the results file is older than the current commit. If the tests ran on another commit, name it with --commit.");
+    }
+    if (!values.test) return out(values.json ? results : Object.entries(results).map(([name, s]) => `${name} ${s.commit.slice(0, 7)}: ${countTests(s)}`).join("\n"), values.json);
+    if (!results?.head) throw new Error("There are no test results for this branch. Pass them with --file.");
+    const names = [...new Set(values.test.map((t) => findTest(results.head.tests, t)))];
+    const result = claimFromTests(results, names, { failsOnBase: values["fails-on-base"] });
+    const saved = addEntry(ctx, { kind: "test", claim: values.claim, source: "run", ...result }, values);
     out(values.json ? saved : `${saved.status}: ${saved.reason}`, values.json);
   },
 

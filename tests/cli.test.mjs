@@ -110,7 +110,10 @@ test("post to the PR body keeps the rest of the description", () => {
   assert.equal(p.code, 0, p.err);
   const s = state();
   assert.match(s.pr.body, /^PR description\n\n<!-- evidence-kit:start -->/);
+  // "$'" in a report is text, not a pattern for the replacement.
+  ek(["set", "cli-prints-5", "--notes", "The price is $' and $& here."]);
   const again = ek(["post", "--target", "body"]);
+  assert.match(state().pr.body, /The price is \$' and \$& here\./);
   assert.equal(again.code, 0, again.err);
   assert.equal(state().pr.body.split("evidence-kit:start").length - 1, 1, "section replaced, not duplicated");
 });

@@ -1,0 +1,611 @@
+{
+ "config": {
+  "version": "1.66.1",
+  "shard": null,
+  "reporter": [
+   [
+    "json",
+    {
+     "outputFile": "out/pw.json"
+    }
+   ]
+  ]
+ },
+ "suites": [
+  {
+   "title": "a.spec.js",
+   "file": "a.spec.js",
+   "column": 0,
+   "line": 0,
+   "specs": [],
+   "suites": [
+    {
+     "title": "cart",
+     "file": "a.spec.js",
+     "line": 2,
+     "column": 6,
+     "specs": [
+      {
+       "title": "adds | item @someone <b>x</b>",
+       "ok": true,
+       "tags": [
+        "someone"
+       ],
+       "tests": [
+        {
+         "timeout": 30000,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "chromium",
+         "projectName": "chromium",
+         "results": [
+          {
+           "status": "passed",
+           "duration": 1,
+           "errors": [],
+           "retry": 0
+          }
+         ],
+         "status": "expected"
+        },
+        {
+         "timeout": 30000,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "firefox",
+         "projectName": "firefox",
+         "results": [
+          {
+           "status": "passed",
+           "duration": 2,
+           "errors": [],
+           "retry": 0
+          }
+         ],
+         "status": "expected"
+        }
+       ],
+       "id": "2addc3c3aecfedb30c84-dcace826b28e0039f0c1",
+       "file": "a.spec.js",
+       "line": 3,
+       "column": 2
+      },
+      {
+       "title": "fails token=abcdef123456",
+       "ok": false,
+       "tags": [],
+       "tests": [
+        {
+         "timeout": 30000,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "chromium",
+         "projectName": "chromium",
+         "results": [
+          {
+           "status": "failed",
+           "duration": 8,
+           "error": {
+            "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+            "location": {
+             "file": "/work/shop/a.spec.js",
+             "column": 49,
+             "line": 4
+            }
+           },
+           "errors": [
+            {
+             "location": {
+              "file": "/work/shop/a.spec.js",
+              "column": 49,
+              "line": 4
+             },
+             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  2 | test.describe('cart',()=>{\n  3 |  test('adds | item @someone <b>x</b>',()=>{});\n> 4 |  test('fails token=abcdef123456',()=>{expect(1).toBe(2)});\n    |                                                 ^\n  5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});\n  6 |  test.skip('skipped one',()=>{});\n  7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});\n    at /work/shop/a.spec.js:4:49"
+            }
+           ],
+           "retry": 0
+          },
+          {
+           "status": "failed",
+           "duration": 6,
+           "error": {
+            "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+            "location": {
+             "file": "/work/shop/a.spec.js",
+             "column": 49,
+             "line": 4
+            }
+           },
+           "errors": [
+            {
+             "location": {
+              "file": "/work/shop/a.spec.js",
+              "column": 49,
+              "line": 4
+             },
+             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  2 | test.describe('cart',()=>{\n  3 |  test('adds | item @someone <b>x</b>',()=>{});\n> 4 |  test('fails token=abcdef123456',()=>{expect(1).toBe(2)});\n    |                                                 ^\n  5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});\n  6 |  test.skip('skipped one',()=>{});\n  7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});\n    at /work/shop/a.spec.js:4:49"
+            }
+           ],
+           "retry": 1
+          }
+         ],
+         "status": "unexpected"
+        },
+        {
+         "timeout": 30000,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "firefox",
+         "projectName": "firefox",
+         "results": [
+          {
+           "status": "failed",
+           "duration": 6,
+           "error": {
+            "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+            "location": {
+             "file": "/work/shop/a.spec.js",
+             "column": 49,
+             "line": 4
+            }
+           },
+           "errors": [
+            {
+             "location": {
+              "file": "/work/shop/a.spec.js",
+              "column": 49,
+              "line": 4
+             },
+             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  2 | test.describe('cart',()=>{\n  3 |  test('adds | item @someone <b>x</b>',()=>{});\n> 4 |  test('fails token=abcdef123456',()=>{expect(1).toBe(2)});\n    |                                                 ^\n  5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});\n  6 |  test.skip('skipped one',()=>{});\n  7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});\n    at /work/shop/a.spec.js:4:49"
+            }
+           ],
+           "retry": 0
+          },
+          {
+           "status": "failed",
+           "duration": 6,
+           "error": {
+            "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+            "location": {
+             "file": "/work/shop/a.spec.js",
+             "column": 49,
+             "line": 4
+            }
+           },
+           "errors": [
+            {
+             "location": {
+              "file": "/work/shop/a.spec.js",
+              "column": 49,
+              "line": 4
+             },
+             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  2 | test.describe('cart',()=>{\n  3 |  test('adds | item @someone <b>x</b>',()=>{});\n> 4 |  test('fails token=abcdef123456',()=>{expect(1).toBe(2)});\n    |                                                 ^\n  5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});\n  6 |  test.skip('skipped one',()=>{});\n  7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});\n    at /work/shop/a.spec.js:4:49"
+            }
+           ],
+           "retry": 1
+          }
+         ],
+         "status": "unexpected"
+        }
+       ],
+       "id": "2addc3c3aecfedb30c84-d1c0bc4c014d2d9fb1c5",
+       "file": "a.spec.js",
+       "line": 4,
+       "column": 2
+      },
+      {
+       "title": "flaky one",
+       "ok": true,
+       "tags": [],
+       "tests": [
+        {
+         "timeout": 30000,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "chromium",
+         "projectName": "chromium",
+         "results": [
+          {
+           "status": "failed",
+           "duration": 7,
+           "error": {
+            "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m",
+            "location": {
+             "file": "/work/shop/a.spec.js",
+             "column": 44,
+             "line": 5
+            }
+           },
+           "errors": [
+            {
+             "location": {
+              "file": "/work/shop/a.spec.js",
+              "column": 44,
+              "line": 5
+             },
+             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\n  3 |  test('adds | item @someone <b>x</b>',()=>{});\n  4 |  test('fails token=abcdef123456',()=>{expect(1).toBe(2)});\n> 5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});\n    |                                            ^\n  6 |  test.skip('skipped one',()=>{});\n  7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});\n  8 |  test('fixed known bug',()=>{test.fail();});\n    at /work/shop/a.spec.js:5:44"
+            }
+           ],
+           "retry": 0
+          },
+          {
+           "status": "passed",
+           "duration": 4,
+           "errors": [],
+           "retry": 1
+          }
+         ],
+         "status": "flaky"
+        },
+        {
+         "timeout": 30000,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "firefox",
+         "projectName": "firefox",
+         "results": [
+          {
+           "status": "failed",
+           "duration": 7,
+           "error": {
+            "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m",
+            "location": {
+             "file": "/work/shop/a.spec.js",
+             "column": 44,
+             "line": 5
+            }
+           },
+           "errors": [
+            {
+             "location": {
+              "file": "/work/shop/a.spec.js",
+              "column": 44,
+              "line": 5
+             },
+             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\n  3 |  test('adds | item @someone <b>x</b>',()=>{});\n  4 |  test('fails token=abcdef123456',()=>{expect(1).toBe(2)});\n> 5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});\n    |                                            ^\n  6 |  test.skip('skipped one',()=>{});\n  7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});\n  8 |  test('fixed known bug',()=>{test.fail();});\n    at /work/shop/a.spec.js:5:44"
+            }
+           ],
+           "retry": 0
+          },
+          {
+           "status": "passed",
+           "duration": 5,
+           "errors": [],
+           "retry": 1
+          }
+         ],
+         "status": "flaky"
+        }
+       ],
+       "id": "2addc3c3aecfedb30c84-bdc7487617cdd44e3b25",
+       "file": "a.spec.js",
+       "line": 5,
+       "column": 2
+      },
+      {
+       "title": "skipped one",
+       "ok": true,
+       "tags": [],
+       "tests": [
+        {
+         "timeout": 30000,
+         "annotations": [
+          {
+           "type": "skip",
+           "location": {
+            "file": "/work/shop/a.spec.js",
+            "line": 6,
+            "column": 7
+           }
+          }
+         ],
+         "expectedStatus": "skipped",
+         "projectId": "chromium",
+         "projectName": "chromium",
+         "results": [
+          {
+           "status": "skipped",
+           "duration": 0,
+           "errors": [],
+           "retry": 0
+          }
+         ],
+         "status": "skipped"
+        },
+        {
+         "timeout": 30000,
+         "annotations": [
+          {
+           "type": "skip",
+           "location": {
+            "file": "/work/shop/a.spec.js",
+            "line": 6,
+            "column": 7
+           }
+          }
+         ],
+         "expectedStatus": "skipped",
+         "projectId": "firefox",
+         "projectName": "firefox",
+         "results": [
+          {
+           "status": "skipped",
+           "duration": 0,
+           "errors": [],
+           "retry": 0
+          }
+         ],
+         "status": "skipped"
+        }
+       ],
+       "id": "2addc3c3aecfedb30c84-ed0cc414427d9e6422a6",
+       "file": "a.spec.js",
+       "line": 6,
+       "column": 7
+      },
+      {
+       "title": "known bug",
+       "ok": true,
+       "tags": [],
+       "tests": [
+        {
+         "timeout": 30000,
+         "annotations": [
+          {
+           "type": "fail",
+           "location": {
+            "file": "/work/shop/a.spec.js",
+            "line": 7,
+            "column": 29
+           }
+          }
+         ],
+         "expectedStatus": "failed",
+         "projectId": "chromium",
+         "projectName": "chromium",
+         "results": [
+          {
+           "status": "failed",
+           "duration": 8,
+           "error": {
+            "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+            "location": {
+             "file": "/work/shop/a.spec.js",
+             "column": 46,
+             "line": 7
+            }
+           },
+           "errors": [
+            {
+             "location": {
+              "file": "/work/shop/a.spec.js",
+              "column": 46,
+              "line": 7
+             },
+             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});\n   6 |  test.skip('skipped one',()=>{});\n>  7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});\n     |                                              ^\n   8 |  test('fixed known bug',()=>{test.fail();});\n   9 |  test('times out',async()=>{test.setTimeout(200);await new Promise(r=>setTimeout(r,2000))});\n  10 | });\n    at /work/shop/a.spec.js:7:46"
+            }
+           ],
+           "retry": 0
+          }
+         ],
+         "status": "expected"
+        },
+        {
+         "timeout": 30000,
+         "annotations": [
+          {
+           "type": "fail",
+           "location": {
+            "file": "/work/shop/a.spec.js",
+            "line": 7,
+            "column": 29
+           }
+          }
+         ],
+         "expectedStatus": "failed",
+         "projectId": "firefox",
+         "projectName": "firefox",
+         "results": [
+          {
+           "status": "failed",
+           "duration": 9,
+           "error": {
+            "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+            "location": {
+             "file": "/work/shop/a.spec.js",
+             "column": 46,
+             "line": 7
+            }
+           },
+           "errors": [
+            {
+             "location": {
+              "file": "/work/shop/a.spec.js",
+              "column": 46,
+              "line": 7
+             },
+             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});\n   6 |  test.skip('skipped one',()=>{});\n>  7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});\n     |                                              ^\n   8 |  test('fixed known bug',()=>{test.fail();});\n   9 |  test('times out',async()=>{test.setTimeout(200);await new Promise(r=>setTimeout(r,2000))});\n  10 | });\n    at /work/shop/a.spec.js:7:46"
+            }
+           ],
+           "retry": 0
+          }
+         ],
+         "status": "expected"
+        }
+       ],
+       "id": "2addc3c3aecfedb30c84-4036c71c1454548aac2e",
+       "file": "a.spec.js",
+       "line": 7,
+       "column": 2
+      },
+      {
+       "title": "fixed known bug",
+       "ok": false,
+       "tags": [],
+       "tests": [
+        {
+         "timeout": 30000,
+         "annotations": [
+          {
+           "type": "fail",
+           "location": {
+            "file": "/work/shop/a.spec.js",
+            "line": 8,
+            "column": 35
+           }
+          }
+         ],
+         "expectedStatus": "failed",
+         "projectId": "chromium",
+         "projectName": "chromium",
+         "results": [
+          {
+           "status": "passed",
+           "duration": 1,
+           "errors": [],
+           "retry": 0
+          },
+          {
+           "status": "passed",
+           "duration": 1,
+           "errors": [],
+           "retry": 1
+          }
+         ],
+         "status": "unexpected"
+        },
+        {
+         "timeout": 30000,
+         "annotations": [
+          {
+           "type": "fail",
+           "location": {
+            "file": "/work/shop/a.spec.js",
+            "line": 8,
+            "column": 35
+           }
+          }
+         ],
+         "expectedStatus": "failed",
+         "projectId": "firefox",
+         "projectName": "firefox",
+         "results": [
+          {
+           "status": "passed",
+           "duration": 1,
+           "errors": [],
+           "retry": 0
+          },
+          {
+           "status": "passed",
+           "duration": 1,
+           "errors": [],
+           "retry": 1
+          }
+         ],
+         "status": "unexpected"
+        }
+       ],
+       "id": "2addc3c3aecfedb30c84-a4ae42b0247d9c0fa79d",
+       "file": "a.spec.js",
+       "line": 8,
+       "column": 2
+      },
+      {
+       "title": "times out",
+       "ok": false,
+       "tags": [],
+       "tests": [
+        {
+         "timeout": 200,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "chromium",
+         "projectName": "chromium",
+         "results": [
+          {
+           "status": "timedOut",
+           "duration": 202,
+           "error": {
+            "message": "\u001b[31mTest timeout of 200ms exceeded.\u001b[39m"
+           },
+           "errors": [
+            {
+             "message": "\u001b[31mTest timeout of 200ms exceeded.\u001b[39m"
+            }
+           ],
+           "retry": 0
+          },
+          {
+           "status": "timedOut",
+           "duration": 201,
+           "error": {
+            "message": "\u001b[31mTest timeout of 200ms exceeded.\u001b[39m"
+           },
+           "errors": [
+            {
+             "message": "\u001b[31mTest timeout of 200ms exceeded.\u001b[39m"
+            }
+           ],
+           "retry": 1
+          }
+         ],
+         "status": "unexpected"
+        },
+        {
+         "timeout": 200,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "firefox",
+         "projectName": "firefox",
+         "results": [
+          {
+           "status": "timedOut",
+           "duration": 201,
+           "error": {
+            "message": "\u001b[31mTest timeout of 200ms exceeded.\u001b[39m"
+           },
+           "errors": [
+            {
+             "message": "\u001b[31mTest timeout of 200ms exceeded.\u001b[39m"
+            }
+           ],
+           "retry": 0
+          },
+          {
+           "status": "timedOut",
+           "duration": 201,
+           "error": {
+            "message": "\u001b[31mTest timeout of 200ms exceeded.\u001b[39m"
+           },
+           "errors": [
+            {
+             "message": "\u001b[31mTest timeout of 200ms exceeded.\u001b[39m"
+            }
+           ],
+           "retry": 1
+          }
+         ],
+         "status": "unexpected"
+        }
+       ],
+       "id": "2addc3c3aecfedb30c84-1341f8e228e8cf7a3e43",
+       "file": "a.spec.js",
+       "line": 9,
+       "column": 2
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "errors": [],
+ "stats": {
+  "startTime": "2026-12-29T01:08:12.819Z",
+  "duration": 3037.9590000000003,
+  "expected": 4,
+  "skipped": 2,
+  "unexpected": 6,
+  "flaky": 2
+ }
+}

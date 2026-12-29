@@ -2,7 +2,8 @@
 #
 # It sets a commit status named "evidence" on the PR's head commit:
 #   pending  no evidence yet, or the evidence is for an older commit
-#   failure  a claim was tested and failed
+#   failure  a claim was tested and failed (or a test did, if .evidence.json sets
+#            gate.fail_on_test_failures)
 #   success  current evidence, or none is needed
 # It informs reviewers and blocks nothing. The job runs on PR events and again
 # whenever a comment is posted or edited, and it only fails if it cannot write

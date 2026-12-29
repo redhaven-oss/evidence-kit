@@ -59,7 +59,10 @@ test suite pass. Keep it to the summary lines when the full log is huge
 `evidence-kit bench --mode value` when size could change.
 
 **test** — for refactors with no visible behavior change: the tests that cover
-the changed code pass. Narrow to those tests so the transcript is readable.
+the changed code pass. Narrow to those tests so the transcript is readable. With
+`test_results` in `.evidence.json`, evidence-kit also puts the results of each
+test in the report. Add `--scope all` when the command ran all the tests. See
+`results.md`.
 
 ## Video of a terminal
 
