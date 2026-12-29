@@ -18,11 +18,12 @@ All of it lands in one place on the PR, refreshed in place on every push: a
 [pull request artifact](https://docs.github.com/rest/pulls/artifacts) named
 "Evidence" (GitHub public preview), or one `## Evidence` comment when the repo
 cannot take artifacts. The evidence is written for a reviewer who has not read the code: a plain
-verdict first ("**1 claim failed.** 2 claims are proven."), a table of claims
-with their results (Proven / Failed / Not proven / Measured), and then one
-short section per claim with the video or images and what they show. Commands,
-output and statistics are collapsed under "Technical details". Claims and
-reasons follow writing rules based on ASD-STE100 Simplified Technical English
+verdict first ("**2 claims are proven by a run.** The agent reviewed 1 claim."),
+a table of claims with their results, and then one short section per claim
+with the video or images and what they show. Commands, output and statistics are
+collapsed under "Technical details". The report says "proven" only for a result
+that a run gave. A video or screenshot that the agent judged for itself says
+"Reviewed by the agent". Claims and reasons follow writing rules based on ASD-STE100 Simplified Technical English
 (`skills/prove-pr/references/writing.md`), and evidence-kit warns about text
 that breaks them.
 
@@ -238,8 +239,9 @@ from the Actions tab: evidence-gate → Run workflow, with the PR number.
 ## What it will not do
 
 - Fake a result. Benchmarks, regression checks and transcripts get their status
-  from the run; videos and screenshots stay NOT-EVIDENCED until the agent has
-  looked at the preview frames and marked them.
+  from the run. The agent can lower that status, and the report then says so, but
+  `set` refuses to improve it. Videos and screenshots stay NOT-EVIDENCED until the
+  agent has looked at them and marked them, and the report never calls them proven.
 - Commit media. Recordings live in `.evidence/` (gitignored) until posted.
 - Start your app. The agent starts it from `.evidence.json` → `app`; if the app
   cannot run in that environment, UI claims are reported as NOT-EVIDENCED.

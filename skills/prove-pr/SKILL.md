@@ -79,13 +79,18 @@ stale). Each command prints its status.
 
 Statuses mean:
 
-- **PROVEN** — the artifact visibly shows the claim is true.
+- **PROVEN** — the artifact visibly shows the claim is true. The report says
+  "Proven by a run" when a command measured it, and "Reviewed by the agent"
+  when you marked it yourself.
 - **FAILED** — the run executed and the claim is false, or the product errored.
 - **NOT-EVIDENCED** — nothing you could run shows it (with the reason why).
 - **MEASURED** — a benchmark with no pass/fail expectation; numbers only.
 - **SKIPPED** — no evidence needed (`evidence-kit none`).
 
 Benchmarks, regression checks and transcripts set their status from the run.
+You can lower that status with `set` (for example, PROVEN to NOT-EVIDENCED) and
+undo it, but `set` refuses to improve what the run gave: run the check again
+instead. The report says when you lowered a result.
 Videos and screenshots start as NOT-EVIDENCED until you review them (step 3).
 
 ## 3. Review your own evidence
@@ -101,7 +106,8 @@ This replaces human approval, so do it every time:
   If something is wrong, fix the flow and record again.
 - **Screenshots:** open every image the same way before marking PROVEN.
 - **Transcripts:** read the output. A zero exit code with output that does not
-  show the claim is NOT-EVIDENCED, not PROVEN. evidence-kit writes a short
+  show the claim is NOT-EVIDENCED, not PROVEN: lower it with `set`. Without
+  `--expect-output`, the report says that only the exit code was checked. evidence-kit writes a short
   reason ("The command completed without errors."). Replace it with what the
   output shows when that says more:
   `evidence-kit set <id> --reason 'The command printed a header row with the columns "id" and "name".'` Masking runs automatically, but

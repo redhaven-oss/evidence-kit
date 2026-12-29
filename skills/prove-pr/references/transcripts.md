@@ -15,7 +15,8 @@ Status: PROVEN when the exit code matches `--expect-exit` (default 0; use
 `--expect-exit 2` for an expected error, `any` to ignore it) **and** the output
 matches `--expect-output` when given. Otherwise FAILED. Always give
 `--expect-output` when the claim is about output: a zero exit code alone
-proves little.
+proves little, and the report then says that the run did not check the output.
+`set` can lower the status of a run but not improve it.
 
 The command should be the thing a reviewer would run to see the change. Prefer
 a small script under `evidence/` (committed) when it takes several steps, and

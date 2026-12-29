@@ -184,8 +184,10 @@ test("render produces a marker, a table and attachment references", () => {
   assert.match(markdown, /\| Checkout \| !\[Checkout before\]\(\.\/2-c-before-1440\.png\) \| !\[Checkout after\]\(\.\/3-c-after-1440\.png\) \|/);
   assert.match(markdown, /\| median \| 2\.41 s \| 1\.12 s \| −53\.5% \|/);
   // Layered: a plain verdict, a short claims table, and the details collapsed.
-  assert.match(markdown, /^\*\*All 4 claims are proven\.\*\*$/m);
-  assert.match(markdown, /^\| 1 \| Filter shows archived projects \| ✅ Proven · video \|$/m);
+  // These entries do not say who gave the status (evidence-kit before 0.5.0), so they count as the agent's.
+  assert.match(markdown, /^\*\*The agent reviewed all 4 claims\.\*\*$/m);
+  assert.match(markdown, /^\| 1 \| Filter shows archived projects \| 👁️ Reviewed by the agent · video \|$/m);
+  assert.doesNotMatch(markdown.replace(/^<!--.*$/gm, ""), /proven/i);
   assert.match(markdown, /^\| Median time \| 2\.41 s \| 1\.12 s \| −53\.5% \|$/m);
   assert.match(markdown, /<details><summary>Technical details<\/summary>\n\n```console\n\$ tool export/);
   assert.match(markdown, /^<sub>Evidence for commit `bbbbbbb`, compared with `origin\/main` at `aaaaaaa`\. Made with evidence-kit\.<\/sub>$/m);
@@ -318,6 +320,64 @@ test("the verdict puts the most important result first, in plain words", () => {
   assert.equal(summaryLine(["PROVEN", "PROVEN", "PROVEN"]), "**All 3 claims are proven.**");
   assert.equal(summaryLine(["PROVEN", "FAILED", "NOT-EVIDENCED", "PROVEN"]), "**1 claim failed.** 1 claim is not proven. 2 claims are proven.");
   assert.equal(summaryLine(["MEASURED", "SKIPPED"]), "**1 claim is measured, with no goal to pass or fail.** 1 claim needs no evidence.");
+});
+
+test("the verdict separates what a run proved from what the agent reviewed", () => {
+  assert.equal(summaryLine(["PROVEN", "PROVEN", "PROVEN"], ["run", "run", "agent"]), "**2 claims are proven by a run.** The agent reviewed 1 claim.");
+  assert.equal(summaryLine(["PROVEN"], ["run"]), "**The claim is proven by a run.**");
+  assert.equal(summaryLine(["PROVEN", "PROVEN"], ["agent", "agent"]), "**The agent reviewed both claims.**");
+  assert.equal(summaryLine(["NOT-EVIDENCED", "NOT-EVIDENCED"], ["agent", "run"]), "**1 claim is not proven.** 1 claim has no clear evidence.");
+  for (const st of ["PROVEN", "FAILED", "NOT-EVIDENCED", "MEASURED", "SKIPPED"]) assert.doesNotMatch(summaryLine([st, "FAILED"], ["agent", "agent"]), /proven/, st);
+});
+
+const oneEntry = (over) => {
+  const h = "b".repeat(40);
+  const entry = { id: "e", kind: "cli", claim: "The command prints 5.", status: "PROVEN", source: "run", run_status: "PROVEN", reason: "It prints 5.", head: h, files: [], media: [], data: {}, ...over };
+  return renderManifest({ version: 1, base: { ref: "origin/main", sha: "a".repeat(40) }, head: h, entries: [entry] }, { root: process.cwd(), currentHead: h }).markdown;
+};
+
+test("the report says who gave the result, in the table and in the hidden comments", () => {
+  const run = oneEntry({});
+  assert.match(run, /^<!-- evidence-kit:v1 head=b{40} statuses=PROVEN -->\n<!-- evidence-kit-detail:v1 by=run -->\n/);
+  assert.equal(run.split("evidence-kit:v1").length, 2, "the second comment does not hold the marker text");
+  assert.match(run, /\| ✅ Proven by a run · command output \|/);
+  assert.deepEqual(parseMarker(run).by, ["run"]);
+  for (const status of ["PROVEN", "FAILED", "NOT-EVIDENCED", "MEASURED"]) {
+    const agent = oneEntry({ source: "agent", run_status: undefined, status });
+    assert.doesNotMatch(agent.replace(/^<!--.*$/gm, ""), /proven/i, status);
+    assert.match(agent, new RegExp(`statuses=${status} -->\n<!-- evidence-kit-detail:v1 by=agent -->`));
+  }
+});
+
+test("the report says when the agent lowered a result, and when nothing checked the output", () => {
+  assert.match(oneEntry({ status: "NOT-EVIDENCED" }), /^\*\*Lowered by the agent:\*\* The run gave "Proven"\. The agent changed the result to "Not proven"\.$/m);
+  assert.doesNotMatch(oneEntry({}), /Lowered by the agent/);
+  const visible = (md) => md.slice(0, md.indexOf("<details>"));
+  assert.match(visible(oneEntry({ data: { exit: 0, expect_exit: 0, expect_output: null } })), /The run checked only the exit code\. It did not check the output\./);
+  assert.match(visible(oneEntry({ data: { exit: 3, expect_exit: null, expect_output: null } })), /The run did not check the exit code or the output\./);
+  assert.doesNotMatch(oneEntry({ data: { exit: 0, expect_exit: 0, expect_output: "^5$" } }), /Not checked/);
+});
+
+test("the original claim of a changed measured entry is under Technical details", () => {
+  const md = oneEntry({ original_claim: "The command prints 4." });
+  assert.match(md, /<details><summary>Technical details<\/summary>\n\nThe claim when the check ran: The command prints 4\./);
+  assert.doesNotMatch(oneEntry({ original_claim: "The command prints 5." }), /when the check ran/);
+});
+
+test("the gate says who gave the result, and keeps the old text for a report without the second comment", () => {
+  const head = "c".repeat(40);
+  const gate = { require_current: true, allow_failed: false, skip_label: "no-evidence" };
+  const reason = (statuses, detail) =>
+    evaluate({ prHead: head, comments: [{ body: `<!-- evidence-kit:v1 head=${head} statuses=${statuses} -->\n${detail}## Evidence`, html_url: "u", created_at: "2026-01-01" }], gate });
+  const by = (x) => `<!-- evidence-kit-detail:v1 by=${x} -->\n`;
+  assert.equal(reason("PROVEN,PROVEN,PROVEN", "").reason, "All 3 claims are proven.");
+  assert.equal(reason("PROVEN,NOT-EVIDENCED", "").reason, "Claims: 1 proven, 1 not proven.");
+  assert.equal(reason("PROVEN,PROVEN,PROVEN", by("run,run,run")).reason, "All 3 claims are proven by a run.");
+  assert.equal(reason("PROVEN,PROVEN,PROVEN", by("run,agent,run")).reason, "2 claims are proven by a run. The agent reviewed 1 claim.");
+  assert.equal(reason("PROVEN,NOT-EVIDENCED,PROVEN", by("run,agent,agent")).reason, "Claims: 1 proven by a run, 1 without clear evidence, 1 reviewed by the agent.");
+  assert.equal(reason("PROVEN,PROVEN", by("run")).reason, "Both claims are proven.", "a comment that does not fit the marker is ignored");
+  assert.equal(reason("PROVEN", `text\n${by("run")}`).reason, "The claim is proven.", "only the comment right after the marker counts");
+  for (const x of ["", by("agent,run")]) assert.equal(reason("PROVEN,FAILED", x).state, "failure", "the state does not change");
 });
 
 test("a reason with several lines renders as numbered steps, with a label by status", () => {

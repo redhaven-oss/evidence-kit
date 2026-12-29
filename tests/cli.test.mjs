@@ -165,6 +165,76 @@ test("writing warnings never block, and several --reason flags become numbered s
   assert.match(md, /### \d+\. The command prints 5\n\n\*\*What it shows\*\*\n\n1\. The command prints 5\.\n2\. It prints nothing else\./);
 });
 
+const entryOf = (id) => JSON.parse(ek(["status", "--json"]).out).entries.find((e) => e.id === id);
+const manifestFile = () => fs.globSync(path.join(repo, ".evidence", "branches", "*", "manifest.json"))[0];
+
+test("each command records who gave the status, whatever the kind", () => {
+  ek(["run", "--id", "by-run", "--claim", "The command prints 5.", "--", "echo", "5"]);
+  assert.deepEqual([entryOf("by-run").source, entryOf("by-run").run_status], ["run", "PROVEN"]);
+  assert.equal(JSON.parse(ek(["status", "--json"]).out).entries.find((e) => e.kind === "regression").source, "run");
+  const b = ek(["bench", "--id", "by-bench", "--claim", "The command is fast.", "--cmd", "true", "--runs", "2", "--warmup", "0"]);
+  assert.equal(b.code, 0, b.err);
+  assert.deepEqual([entryOf("by-bench").source, entryOf("by-bench").run_status], ["run", "MEASURED"]);
+  // A screenshot of a test run is still only what the agent saw.
+  const m = ek(["media", "--id", "by-agent", "--kind", "test", "--status", "PROVEN", "--file", path.join(repo, "shot.png"), "--claim", "The tests pass."]);
+  assert.equal(m.code, 0, m.err);
+  assert.equal(entryOf("by-agent").source, "agent");
+  const md = ek(["render"]).out;
+  assert.match(md, /\| The tests pass\. \| 👁️ Reviewed by the agent · test run \|/);
+  assert.doesNotMatch(md, /exit code undefined/);
+  for (const id of ["by-run", "by-bench", "by-agent"]) ek(["remove", id]);
+});
+
+test("set can lower a measured result and undo that, but never improve it", () => {
+  const ALL = ["PROVEN", "MEASURED", "NOT-EVIDENCED", "FAILED", "SKIPPED"];
+  const allowed = {
+    PROVEN: ["PROVEN", "NOT-EVIDENCED", "FAILED"],
+    MEASURED: ["MEASURED", "NOT-EVIDENCED", "FAILED"],
+    "NOT-EVIDENCED": ["NOT-EVIDENCED", "FAILED"],
+    FAILED: ["FAILED"],
+  };
+  ek(["run", "--id", "ladder", "--claim", "The command prints 5.", "--", "echo", "5"]);
+  const file = manifestFile();
+  const given = (patch) => {
+    const m = JSON.parse(fs.readFileSync(file, "utf8"));
+    Object.assign(m.entries.find((e) => e.id === "ladder"), patch);
+    fs.writeFileSync(file, JSON.stringify(m));
+  };
+  for (const [runStatus, choices] of Object.entries(allowed)) {
+    given({ status: runStatus, run_status: runStatus });
+    for (const st of ALL) {
+      const before = entryOf("ladder").status;
+      const r = ek(["set", "ladder", "--status", st]);
+      if (choices.includes(st)) {
+        assert.equal(r.code, 0, `${runStatus} -> ${st}: ${r.err}`);
+        assert.equal(entryOf("ladder").status, st);
+      } else {
+        assert.equal(r.code, 1, `${runStatus} -> ${st}`);
+        assert.match(r.err, /run the check again/);
+        assert.equal(entryOf("ladder").status, before, "nothing was saved");
+      }
+    }
+    // From the lowest result, back to what the run gave.
+    assert.equal(ek(["set", "ladder", "--status", "FAILED"]).code, 0);
+    assert.equal(ek(["set", "ladder", "--status", runStatus]).code, 0, `undo to ${runStatus}`);
+  }
+  // Agent-reviewed entries, and entries from before 0.5.0, keep the old behavior.
+  for (const patch of [{ source: "agent", run_status: undefined }, { source: undefined, run_status: undefined }]) {
+    given({ ...patch, status: "FAILED" });
+    for (const st of ALL) assert.equal(ek(["set", "ladder", "--status", st]).code, 0, st);
+    assert.equal(ek(["set", "ladder", "--status", "GREAT"]).code, 1);
+  }
+  ek(["remove", "ladder"]);
+});
+
+test("set --claim on a measured entry keeps the claim that the check ran for", () => {
+  ek(["run", "--id", "claim", "--claim", "First claim.", "--", "echo", "5"]);
+  ek(["set", "claim", "--claim", "Second claim."]);
+  ek(["set", "claim", "--claim", "Third claim."]);
+  assert.match(ek(["render"]).out, /### \d+\. Third claim\n[\s\S]*The claim when the check ran: First claim\./);
+  ek(["remove", "claim"]);
+});
+
 test("none clears other entries", () => {
   const n = ek(["none", "--reason", "Docs only"]);
   assert.equal(n.code, 0, n.err);
