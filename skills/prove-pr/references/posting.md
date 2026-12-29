@@ -26,6 +26,9 @@
 
 Nothing is committed to the repo, so media costs no git storage.
 
+`evidence-kit render --html FILE` writes the evidence as one HTML file that opens
+offline. `post` does not upload it.
+
 ## Tokens
 
 GitHub's attachment upload accepts:

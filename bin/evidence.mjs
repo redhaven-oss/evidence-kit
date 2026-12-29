@@ -20,6 +20,7 @@ import {
   removeWorktree,
   repoRoot,
 } from "../lib/git.mjs";
+import { renderHtml } from "../lib/html.mjs";
 import { loadManifest, manifestPath, newManifest, removeEntry, saveManifest, stashMedia, upsertEntry, branchDir, SET_AFTER_RUN, STATUSES } from "../lib/manifest.mjs";
 import { fitVideo, isVideo } from "../lib/media.mjs";
 import { ensureOpenCapture, openCaptureDir, OPEN_CAPTURE_COMMIT } from "../lib/opencapture.mjs";
@@ -82,6 +83,8 @@ Managing entries
 
 Publishing
   render [--out FILE]                    Print the Evidence markdown
+  render --html FILE                     Write one HTML file with the media embedded and the
+                                         full test list. It opens offline
   post [--pr N] [--target artifact|comment|body] [--dry-run]
                                          Post or refresh the Evidence on the PR
   check [--pr N] [--repo O/R] [--set-status]
@@ -630,11 +633,17 @@ const commands = {
   },
 
   async render(argv) {
-    const { values } = parse(argv, { out: { type: "string" } });
+    const { values } = parse(argv, { out: { type: "string" }, html: { type: "string" } });
     const root = repoRoot();
     const manifest = loadManifest(root);
     if (!manifest) throw new Error("No evidence recorded for this branch yet.");
     warnProse(manifest.entries);
+    if (values.html) {
+      const { html, embedded } = renderHtml(manifest, { root, currentHead: headSha(root) });
+      fs.writeFileSync(values.html, html);
+      out(`Wrote ${values.html} (${(Buffer.byteLength(html) / 1048576).toFixed(1)} MB, ${embedded} media file(s) embedded).`);
+      if (!values.out) return;
+    }
     const { markdown, attachments } = renderManifest(manifest, { root, currentHead: headSha(root) });
     if (values.out) {
       fs.writeFileSync(values.out, markdown);
