@@ -174,6 +174,14 @@ const manifestFile = () => fs.globSync(path.join(repo, ".evidence", "branches", 
 test("each command records who gave the status, whatever the kind", () => {
   ek(["run", "--id", "by-run", "--claim", "The command prints 5.", "--", "echo", "5"]);
   assert.deepEqual([entryOf("by-run").source, entryOf("by-run").run_status], ["run", "PROVEN"]);
+  // `--expect-exit any` checks something only together with `--expect-output`.
+  const statusOf = (...args) => {
+    ek(["run", "--id", "any", "--claim", "The command ends.", "--expect-exit", "any", ...args]);
+    return entryOf("any").status;
+  };
+  assert.equal(statusOf("--expect-output", "^5$", "--", "echo", "5"), "PROVEN");
+  assert.equal(statusOf("--expect-output", "^6$", "--", "echo", "5"), "FAILED");
+  assert.equal(statusOf("--", "echo", "5"), "NOT-EVIDENCED");
   assert.equal(JSON.parse(ek(["status", "--json"]).out).entries.find((e) => e.kind === "regression").source, "run");
   const b = ek(["bench", "--id", "by-bench", "--claim", "The command is fast.", "--cmd", "true", "--runs", "2", "--warmup", "0"]);
   assert.equal(b.code, 0, b.err);
