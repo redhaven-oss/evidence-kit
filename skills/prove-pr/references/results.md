@@ -92,6 +92,12 @@ bug, not a missing import. New results update these claims.
 - Playwright's JUnit file does not name the project. Use its JSON file when you
   have more than one project.
 
+## A long list of tests
+
+A comment has a size limit, so the report can leave out tests and then says how
+many. `evidence-kit render --html FILE` writes every test. Say in the evidence
+that the full list is in that file only if the reviewer can open it.
+
 ## A red status for failures
 
 `gate.fail_on_test_failures: true` in `.evidence.json` on the default branch

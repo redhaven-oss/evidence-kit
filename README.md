@@ -246,6 +246,18 @@ branch's settings. That needs a token that may write commit statuses
 runs the check at its end with its own token. You can run it by hand
 from the Actions tab: evidence-gate → Run workflow, with the PR number.
 
+## Export one file
+
+```bash
+evidence-kit render --html evidence.html
+```
+
+This writes the report as one HTML file, for an archive or for a person without
+access to the PR. Videos and images are in the file, so it opens offline and
+loads nothing from a network. It has every test in the results, without the size
+limit of a comment, and secrets are masked as in the report. evidence-kit does
+not publish the file.
+
 ## What it will not do
 
 - Fake a result. Benchmarks, regression checks and transcripts get their status
@@ -262,7 +274,7 @@ from the Actions tab: evidence-gate → Run workflow, with the PR number.
 .claude-plugin/   plugin and marketplace manifests
 .mcp.json         open-capture MCP server (pinned checkout)
 bin/              evidence-kit CLI, open-capture MCP launcher
-lib/              capture, benchmark, regression, test results, rendering, posting, status check
+lib/              capture, benchmark, regression, test results, rendering, HTML export, posting, status check
 hooks/            session note, reminders after opening a PR or pushing
 skills/prove-pr/  the agent workflow and per-kind references
 skills/setup/     /evidence-kit:setup, the repository setup in Claude Code

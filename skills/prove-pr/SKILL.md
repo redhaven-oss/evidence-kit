@@ -154,6 +154,8 @@ commands and output go under a collapsed "Technical details". After an
 artifact, `post` also updates the `evidence` status, because GitHub
 sends no event for artifacts.
 Before you post, run `evidence-kit render` and fix any `writing` warnings. `--dry-run` prints the markdown without posting.
+When someone asks for the evidence as a file, `evidence-kit render --html FILE`
+writes one HTML file with the media and the full test list in it.
 If it warns that media could not be attached, or that it could not update the
 `evidence` status, read `references/posting.md`.
 
