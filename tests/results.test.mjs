@@ -45,6 +45,8 @@ test("JUnit XML of several tools", () => {
   const node = fixture("node-junit.xml");
   assert.equal(statusOf(node, "cart › later"), "skipped", "a failing todo does not fail the run");
   assert.deepEqual(counts(node), [2, 2, 0, 2]);
+  const wrapped = from('<testsuite><testcase name="x"><failure message="one two">Error: one\ntwo</failure></testcase></testsuite>');
+  assert.equal(wrapped.tests[0].message, "Error: one\ntwo", "the message attribute is not repeated when only its line breaks differ");
   // pytest-rerunfailures repeats the testcase. A failed attempt that ran again looks like a pass.
   const pytest = fixture("pytest-reruns-junit.xml");
   assert.deepEqual(pytest.tests.map((t) => [t.name, t.status]), [
