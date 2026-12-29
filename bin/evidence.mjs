@@ -20,7 +20,7 @@ import {
   removeWorktree,
   repoRoot,
 } from "../lib/git.mjs";
-import { loadManifest, manifestPath, removeEntry, saveManifest, stashMedia, upsertEntry, branchDir } from "../lib/manifest.mjs";
+import { loadManifest, manifestPath, removeEntry, saveManifest, stashMedia, upsertEntry, branchDir, SET_AFTER_RUN, STATUSES } from "../lib/manifest.mjs";
 import { fitVideo, isVideo } from "../lib/media.mjs";
 import { ensureOpenCapture, openCaptureDir, OPEN_CAPTURE_COMMIT } from "../lib/opencapture.mjs";
 import { attachSupport, postEvidence } from "../lib/post.mjs";
@@ -65,7 +65,8 @@ Recording evidence (each adds one entry to .evidence/)
 Managing entries
   set <id> --status S [--reason R]... [--notes N]
                                          What the evidence shows; give --reason once per
-                                         step for a numbered list
+                                         step for a numbered list. When a run gave the
+                                         status, set can lower it but not improve it
   remove <id>
   worktree base|head [--setup CMD]       Create a worktree (e.g. to run the base app)
   clean                                  Remove worktrees and this branch's evidence
@@ -124,6 +125,9 @@ function requireClaim(values) {
   if (!values.claim) throw new Error("--claim is required: one sentence a reviewer could check, e.g. \"Export of 100k rows takes under 1.5 s\".");
   return values.claim;
 }
+
+/** Marks an entry whose status a run gave. `set` compares with run_status, so an agent can undo its own downgrade. */
+const measured = (result) => ({ source: "run", run_status: result.status });
 
 function addEntry(ctx, entry, values) {
   const saved = upsertEntry(
@@ -253,7 +257,7 @@ const commands = {
       log,
     });
     const claim = values.claim ?? preset?.claim ?? requireClaim(values);
-    const saved = addEntry(ctx, { kind: "benchmark", claim, ...result, files: list(values.files ?? preset?.files?.join(",")) }, values);
+    const saved = addEntry(ctx, { kind: "benchmark", claim, ...result, ...measured(result), files: list(values.files ?? preset?.files?.join(",")) }, values);
     out(values.json ? saved : `${saved.status}: ${saved.reason}`, values.json);
   },
 
@@ -279,7 +283,7 @@ const commands = {
       log,
     });
     const files = list(values.files);
-    const saved = addEntry(ctx, { kind: "regression", claim, ...result, files: files.length ? files : tests }, values);
+    const saved = addEntry(ctx, { kind: "regression", claim, ...result, ...measured(result), files: files.length ? files : tests }, values);
     out(values.json ? saved : `${saved.status}: ${saved.reason}`, values.json);
   },
 
@@ -311,7 +315,7 @@ const commands = {
       expectOutput: values["expect-output"] ?? null,
       timeoutMs: values.timeout ? Number(values.timeout) * 1000 : 10 * 60_000,
     });
-    const saved = addEntry(ctx, { kind, claim, ...result }, values);
+    const saved = addEntry(ctx, { kind, claim, ...result, ...measured(result) }, values);
     out(values.json ? saved : `${saved.status}: ${saved.reason}`, values.json);
   },
 
@@ -340,7 +344,7 @@ const commands = {
     });
     const saved = addEntry(
       ctx,
-      { kind, claim, media, status: values.status ?? "NOT-EVIDENCED", reason: values.reason ?? "recorded; not reviewed yet" },
+      { kind, claim, media, source: "agent", status: values.status ?? "NOT-EVIDENCED", reason: values.reason ?? "recorded; not reviewed yet" },
       values,
     );
     out(values.json ? saved : `${saved.status}: ${saved.id}`, values.json);
@@ -395,6 +399,7 @@ const commands = {
         {
           kind: "video",
           claim,
+          source: "agent",
           status: "NOT-EVIDENCED",
           reason: "Recorded. Nobody has reviewed the video yet.",
           media: [{ path: result.video }],
@@ -452,7 +457,7 @@ const commands = {
       const merged = [...(existing?.media ?? []).filter((m) => !shots.some((s) => key(s) === key(m))), ...shots];
       const saved = addEntry(
         ctx,
-        { id, kind: "screenshots", claim, status: existing?.status === "PROVEN" ? "NOT-EVIDENCED" : existing?.status ?? "NOT-EVIDENCED", reason: "Captured. Nobody has reviewed the screenshots yet.", media: merged },
+        { id, kind: "screenshots", claim, source: "agent", status: existing?.status === "PROVEN" ? "NOT-EVIDENCED" : existing?.status ?? "NOT-EVIDENCED", reason: "Captured. Nobody has reviewed the screenshots yet.", media: merged },
         { ...values, id },
       );
       return out(values.json ? { id: saved.id, files: shots.map((s) => s.path) } : [`Saved ${shots.length} screenshot(s) to entry ${saved.id}:`, ...shots.map((s) => `  ${s.path}`), `Look at them, then: evidence-kit set ${saved.id} --status PROVEN --reason "…"`].join("\n"), values.json);
@@ -464,7 +469,7 @@ const commands = {
     const { values } = parse(argv, { reason: { type: "string" } });
     const ctx = context(values);
     if (!values.reason) throw new Error("--reason is required, e.g. --reason \"Only README wording changed\".");
-    const saved = addEntry(ctx, { id: "none", kind: "none", claim: "No evidence needed", status: "SKIPPED", reason: values.reason }, values);
+    const saved = addEntry(ctx, { id: "none", kind: "none", claim: "No evidence needed", source: "agent", status: "SKIPPED", reason: values.reason }, values);
     out(values.json ? saved : `Recorded: no evidence needed (${values.reason}).`, values.json);
   },
 
@@ -476,11 +481,19 @@ const commands = {
     const manifest = loadManifest(root);
     const entry = manifest?.entries.find((e) => e.id === id);
     if (!entry) throw new Error(`No entry "${id}". Run evidence-kit status.`);
+    if (values.status && !STATUSES.includes(values.status)) throw new Error(`Bad status ${values.status}`);
+    if (values.status && entry.source === "run") {
+      const allowed = SET_AFTER_RUN[entry.run_status] ?? [];
+      if (!allowed.includes(values.status))
+        throw new Error(`The run gave ${entry.run_status} for "${id}", so set can choose only ${allowed.join(", ")}. To get another result, run the check again.`);
+    }
     if (values.status) entry.status = values.status;
     if (values.reason?.length) entry.reason = values.reason.join("\n");
     if (values.notes) entry.notes = values.notes;
-    if (values.claim) entry.claim = values.claim;
-    if (!["PROVEN", "FAILED", "NOT-EVIDENCED", "MEASURED", "SKIPPED"].includes(entry.status)) throw new Error(`Bad status ${entry.status}`);
+    if (values.claim) {
+      if (entry.source === "run") entry.original_claim ??= entry.claim;
+      entry.claim = values.claim;
+    }
     manifest.updated_at = new Date().toISOString();
     saveManifest(root, manifest);
     warnProse([entry]);

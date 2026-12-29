@@ -13,7 +13,8 @@ names that the reviewer knows are fine.
 
 The evidence has layers, so you do not write the technical parts:
 
-1. A verdict in bold, for example **1 claim failed.** 2 claims are proven.
+1. A verdict in bold, for example **2 claims are proven by a run.** The agent
+   reviewed 1 claim.
 2. A table with one row per claim and its result.
 3. One section per claim: the video, images or table, then **What it shows**,
    then your note.
@@ -49,7 +50,12 @@ So keep your claims, reasons and notes free of the things in layer 4.
 
 `evidence-kit` warns about a long sentence, a claim with more than one fact, and
 technical details in a claim or reason. The warnings do not stop you. Fix the
-text with `evidence-kit set <id> --claim … --reason …`.
+text with `evidence-kit set <id> --claim … --reason …`. If you change the claim of
+a benchmark, regression check or transcript, the evidence shows the original
+claim under **Technical details**.
+
+"Proven" means that a run gave the result. evidence-kit does not use the word for
+a video or image that only you reviewed. Do not use it there yourself.
 
 ## Each field
 
