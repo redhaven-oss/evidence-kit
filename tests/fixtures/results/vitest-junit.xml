@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="6" failures="2" errors="0" time="0.008437207">
+    <testsuite name="a.test.js" timestamp="2026-12-29T01:08:30.647Z" hostname="runner" tests="5" failures="1" errors="0" skipped="2" time="0.008437207">
+        <testcase classname="a.test.js" name="cart &gt; adds" time="0.001217436">
+        </testcase>
+        <testcase classname="a.test.js" name="cart &gt; fails" time="0.004926446">
+            <failure message="expected 1 to be 2 // Object.is equality" type="AssertionError">
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ a.test.js:2:70
+            </failure>
+        </testcase>
+        <testcase classname="a.test.js" name="cart &gt; skips" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="a.test.js" name="cart &gt; later" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="a.test.js" name="cart &gt; flaky" time="0.000994499">
+        </testcase>
+    </testsuite>
+    <testsuite name="b.test.js" timestamp="2026-12-29T01:08:30.650Z" hostname="runner" tests="1" failures="1" errors="0" skipped="0" time="0">
+        <testcase classname="b.test.js" name="b.test.js" time="0">
+            <failure message="load error" type="Error">
+Error: load error
+ ❯ b.test.js:1:7
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

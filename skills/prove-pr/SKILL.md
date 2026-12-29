@@ -66,6 +66,7 @@ Pick the evidence that proves each claim most directly:
 | API behavior | Request and response | `evidence-kit run --kind api` | `references/transcripts.md` |
 | Migration | Up/down output, schema diff | `evidence-kit run --kind migration` | `references/transcripts.md` |
 | Dependencies / build | Build and tests pass, size diff | `evidence-kit run --kind build` | `references/transcripts.md` |
+| Behavior that a named test already shows | That test in the full results | `evidence-kit results --claim … --test …` | `references/results.md` |
 | Docs, comments, formatting only | Nothing | `evidence-kit none --reason "…"` | — |
 
 Read only the references you need. One primary artifact per claim; do not
@@ -76,6 +77,14 @@ record a tour of the app with no claim attached.
 Run the commands from the table. Pass `--claim` (the sentence) and `--files`
 (the source files the claim covers; this is how later pushes mark evidence as
 stale). Each command prints its status.
+
+**Also give the full test results.** The report shows them next to your claims, so
+that the reviewer sees the tests that failed, needed a retry or did not run.
+Without them it says that it covers only the claims. Run all the tests once with
+`evidence-kit run --kind test --scope all` when `.evidence.json` has
+`test_results`, or import a Playwright JSON or JUnit XML file with
+`evidence-kit results --file F`. Read `references/results.md`. Never leave out
+results because they have failures.
 
 Statuses mean:
 

@@ -2,6 +2,7 @@
   "base": "main",
   "setup": "npm ci",
   "test": "npx vitest run {files}",
+  "test_results": null,
   "app": {
     "start": "PORT=$PORT npm run dev",
     "url": "http://localhost:$PORT",
@@ -27,6 +28,7 @@
   "gate": {
     "require_current": true,
     "allow_failed": false,
+    "fail_on_test_failures": false,
     "skip_label": "no-evidence",
     "status_context": "evidence"
   },

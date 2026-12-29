@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="3" skipped="0" tests="11" time="0.033" timestamp="2026-12-29T01:09:31.058018+00:00" hostname="runner"><testcase classname="test_s" name="test_flaky" time="0.001" /><testcase classname="test_s" name="test_flaky" time="0.000" /><testcase classname="test_s" name="test_sub" time="0.003"><failure message="assert 0 == 1">subtests = &lt;_pytest.subtests.Subtests object at 0x7f29bedda270&gt;
+
+    def test_sub(subtests):
+        for i in range(2):
+&gt;           with subtests.test(i=i): assert i==1
+                                     ^^^^^^^^^^^
+E           assert 0 == 1
+
+test_s.py:8: AssertionError</failure></testcase><testcase classname="test_s" name="test_sub" time="0.002"><failure message="assert 0 == 1">subtests = &lt;_pytest.subtests.Subtests object at 0x7f29bee05090&gt;
+
+    def test_sub(subtests):
+        for i in range(2):
+&gt;           with subtests.test(i=i): assert i==1
+                                     ^^^^^^^^^^^
+E           assert 0 == 1
+
+test_s.py:8: AssertionError</failure><failure message="contains 1 failed subtest">contains 1 failed subtest</failure></testcase><testcase classname="test_s" name="test_subok" time="0.001" /><testcase classname="test_s" name="test_td" time="0.000" /><testcase classname="test_s" name="test_td" time="0.000"><error message="failed on teardown with &quot;RuntimeError: teardown&quot;">@pytest.fixture
+    def bad():
+        yield 1
+&gt;       raise RuntimeError("teardown")
+E       RuntimeError: teardown
+
+test_s.py:15: RuntimeError</error></testcase></testsuite></testsuites>

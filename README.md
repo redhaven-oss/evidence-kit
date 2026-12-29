@@ -12,6 +12,7 @@ records the evidence, reviews it itself, and posts it.
 | Performance | A/B benchmark table: base vs. this branch, same machine, interleaved runs, p-value |
 | Bug fix | The new test failing on the base commit and passing on this branch |
 | CLI / API / migration / build | The command, its masked output and exit code |
+| Any code | The full test results: what passed, failed, needed a retry or was skipped, here and on the base |
 | Docs only | "No evidence needed" with the reason |
 
 All of it lands in one place on the PR, refreshed in place on every push: a
@@ -23,7 +24,8 @@ a table of claims with their results, and then one short section per claim
 with the video or images and what they show. Commands, output and statistics are
 collapsed under "Technical details". The report says "proven" only for a result
 that a run gave. A video or screenshot that the agent judged for itself says
-"Reviewed by the agent". Claims and reasons follow writing rules based on ASD-STE100 Simplified Technical English
+"Reviewed by the agent". The full test results follow the claims table, and a
+report without them says that it covers only the claims. Claims and reasons follow writing rules based on ASD-STE100 Simplified Technical English
 (`skills/prove-pr/references/writing.md`), and evidence-kit warns about text
 that breaks them.
 
@@ -72,7 +74,8 @@ evidence-kit init --ci
 ```
 
 Then edit `.evidence.json`: base branch, `setup` (e.g. `npm ci`), `test`
-command, how to start the app for UI evidence, and any named benchmarks.
+command, the results file that the test command writes (`test_results`), how to
+start the app for UI evidence, and any named benchmarks.
 
 ### Requirements
 
@@ -113,7 +116,7 @@ The `evidence` status tells the reviewer where the PR stands:
 | Status | Meaning |
 |---|---|
 | Pending | No evidence is posted, or it is for an older commit |
-| Failure | A claim was tested and failed |
+| Failure | A claim was tested and failed. With `gate.fail_on_test_failures: true`, also when the test results have failures on this branch |
 | Success | Current evidence is posted, or the PR needs none |
 
 None of these stops a merge. A PR that never gets evidence stays pending, so a
@@ -148,9 +151,16 @@ evidence-kit regress --claim "Empty CSV no longer crashes (#412)" --tests tests/
 evidence-kit run --kind cli --claim "--format csv prints a header" --expect-output "^id,name" -- \
   ./bin/tool export --format csv --limit 3
 
+evidence-kit run --kind test --claim "All the tests pass" --scope all -- npx playwright test
+evidence-kit results --claim "An empty cart costs 0" --test "an empty cart costs 0"
+
 gh pr create --fill
 evidence-kit post
 ```
+
+The last two lines before the PR need `test_results` in `.evidence.json`, or a file
+imported with `evidence-kit results --file` (Playwright JSON or JUnit XML). See
+[`references/results.md`](skills/prove-pr/references/results.md).
 
 Run `evidence-kit --help` for every option. A UI flow is a small module:
 
@@ -252,7 +262,7 @@ from the Actions tab: evidence-gate → Run workflow, with the PR number.
 .claude-plugin/   plugin and marketplace manifests
 .mcp.json         open-capture MCP server (pinned checkout)
 bin/              evidence-kit CLI, open-capture MCP launcher
-lib/              capture, benchmark, regression, rendering, posting, status check
+lib/              capture, benchmark, regression, test results, rendering, posting, status check
 hooks/            session note, reminders after opening a PR or pushing
 skills/prove-pr/  the agent workflow and per-kind references
 skills/setup/     /evidence-kit:setup, the repository setup in Claude Code

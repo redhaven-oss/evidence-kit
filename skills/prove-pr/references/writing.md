@@ -15,7 +15,8 @@ The evidence has layers, so you do not write the technical parts:
 
 1. A verdict in bold, for example **2 claims are proven by a run.** The agent
    reviewed 1 claim.
-2. A table with one row per claim and its result.
+2. A table with one row per claim and its result, then the test results for the
+   whole branch.
 3. One section per claim: the video, images or table, then **What it shows**,
    then your note.
 4. **Technical details**, collapsed: commands, output, exit codes, patterns,

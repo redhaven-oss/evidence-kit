@@ -1,0 +1,292 @@
+<testsuites id="" name="" tests="14" failures="4" skipped="2" errors="2" time="3.0379590000000003">
+<testsuite name="a.spec.js" timestamp="2026-12-29T01:08:12.875Z" hostname="chromium" tests="7" failures="2" skipped="1" time="0.439" errors="1">
+<testcase name="cart › adds | item @someone &lt;b&gt;x&lt;/b&gt;" classname="a.spec.js" time="0.001">
+</testcase>
+<testcase name="cart › fails token=abcdef123456" classname="a.spec.js" time="0.008">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-fails-token-abcdef123456-chromium/error-context.md]]
+]]>
+</system-out>
+<rerunFailure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe" time="0.006">
+<stackTrace>
+<![CDATA[Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 2
+Received: 1
+    at /work/shop/a.spec.js:4:49]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-fails-token-abcdef123456-chromium-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunFailure>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [chromium] › a.spec.js:4:2 › cart › fails token=abcdef123456 ─────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2
+    Received: 1
+
+      2 | test.describe('cart',()=>{
+      3 |  test('adds | item @someone <b>x</b>',()=>{});
+    > 4 |  test('fails token=abcdef123456',()=>{expect(1).toBe(2)});
+        |                                                 ^
+      5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});
+      6 |  test.skip('skipped one',()=>{});
+      7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});
+        at /work/shop/a.spec.js:4:49
+
+    Error Context: ../test-results/a-cart-fails-token-abcdef123456-chromium/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2
+    Received: 1
+
+      2 | test.describe('cart',()=>{
+      3 |  test('adds | item @someone <b>x</b>',()=>{});
+    > 4 |  test('fails token=abcdef123456',()=>{expect(1).toBe(2)});
+        |                                                 ^
+      5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});
+      6 |  test.skip('skipped one',()=>{});
+      7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});
+        at /work/shop/a.spec.js:4:49
+
+    Error Context: ../test-results/a-cart-fails-token-abcdef123456-chromium-retry1/error-context.md
+]]>
+</failure>
+</testcase>
+<testcase name="cart › flaky one" classname="a.spec.js" time="0.004">
+<flakyFailure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe" time="0.007">
+<stackTrace>
+<![CDATA[Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 1
+Received: 0
+    at /work/shop/a.spec.js:5:44]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-flaky-one-chromium/error-context.md]]
+]]>
+</system-out>
+</flakyFailure>
+</testcase>
+<testcase name="cart › skipped one" classname="a.spec.js">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="cart › known bug" classname="a.spec.js" time="0.008">
+<properties>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-known-bug-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="cart › fixed known bug" classname="a.spec.js" time="0.001">
+<properties>
+<property name="fail" value="">
+</property>
+</properties>
+<failure message="a.spec.js:8:2 fixed known bug" type="FAILURE">
+<![CDATA[  [chromium] › a.spec.js:8:2 › cart › fixed known bug ──────────────────────────────────────────────
+
+    Expected to fail, but passed.
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Expected to fail, but passed.
+]]>
+</failure>
+</testcase>
+<testcase name="cart › times out" classname="a.spec.js" time="0.202">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-times-out-chromium/error-context.md]]
+]]>
+</system-out>
+<rerunError message="Test timeout of 200ms exceeded." type="Error" time="0.201">
+<stackTrace>
+<![CDATA[Test timeout of 200ms exceeded.]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-times-out-chromium-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunError>
+<error message="Test timeout of 200ms exceeded." type="Error">
+<![CDATA[  [chromium] › a.spec.js:9:2 › cart › times out ────────────────────────────────────────────────────
+
+    Test timeout of 200ms exceeded.
+
+    Error Context: ../test-results/a-cart-times-out-chromium/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Test timeout of 200ms exceeded.
+
+    Error Context: ../test-results/a-cart-times-out-chromium-retry1/error-context.md
+]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="a.spec.js" timestamp="2026-12-29T01:08:12.875Z" hostname="firefox" tests="7" failures="2" skipped="1" time="0.439" errors="1">
+<testcase name="cart › adds | item @someone &lt;b&gt;x&lt;/b&gt;" classname="a.spec.js" time="0.002">
+</testcase>
+<testcase name="cart › fails token=abcdef123456" classname="a.spec.js" time="0.006">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-fails-token-abcdef123456-firefox/error-context.md]]
+]]>
+</system-out>
+<rerunFailure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe" time="0.006">
+<stackTrace>
+<![CDATA[Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 2
+Received: 1
+    at /work/shop/a.spec.js:4:49]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-fails-token-abcdef123456-firefox-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunFailure>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [firefox] › a.spec.js:4:2 › cart › fails token=abcdef123456 ──────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2
+    Received: 1
+
+      2 | test.describe('cart',()=>{
+      3 |  test('adds | item @someone <b>x</b>',()=>{});
+    > 4 |  test('fails token=abcdef123456',()=>{expect(1).toBe(2)});
+        |                                                 ^
+      5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});
+      6 |  test.skip('skipped one',()=>{});
+      7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});
+        at /work/shop/a.spec.js:4:49
+
+    Error Context: ../test-results/a-cart-fails-token-abcdef123456-firefox/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2
+    Received: 1
+
+      2 | test.describe('cart',()=>{
+      3 |  test('adds | item @someone <b>x</b>',()=>{});
+    > 4 |  test('fails token=abcdef123456',()=>{expect(1).toBe(2)});
+        |                                                 ^
+      5 |  test('flaky one',({},i)=>{expect(i.retry).toBe(1)});
+      6 |  test.skip('skipped one',()=>{});
+      7 |  test('known bug',()=>{test.fail();expect(1).toBe(2)});
+        at /work/shop/a.spec.js:4:49
+
+    Error Context: ../test-results/a-cart-fails-token-abcdef123456-firefox-retry1/error-context.md
+]]>
+</failure>
+</testcase>
+<testcase name="cart › flaky one" classname="a.spec.js" time="0.005">
+<flakyFailure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe" time="0.007">
+<stackTrace>
+<![CDATA[Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 1
+Received: 0
+    at /work/shop/a.spec.js:5:44]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-flaky-one-firefox/error-context.md]]
+]]>
+</system-out>
+</flakyFailure>
+</testcase>
+<testcase name="cart › skipped one" classname="a.spec.js">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="cart › known bug" classname="a.spec.js" time="0.009">
+<properties>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-known-bug-firefox/error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="cart › fixed known bug" classname="a.spec.js" time="0.001">
+<properties>
+<property name="fail" value="">
+</property>
+</properties>
+<failure message="a.spec.js:8:2 fixed known bug" type="FAILURE">
+<![CDATA[  [firefox] › a.spec.js:8:2 › cart › fixed known bug ───────────────────────────────────────────────
+
+    Expected to fail, but passed.
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Expected to fail, but passed.
+]]>
+</failure>
+</testcase>
+<testcase name="cart › times out" classname="a.spec.js" time="0.201">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-times-out-firefox/error-context.md]]
+]]>
+</system-out>
+<rerunError message="Test timeout of 200ms exceeded." type="Error" time="0.201">
+<stackTrace>
+<![CDATA[Test timeout of 200ms exceeded.]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../../test-results/a-cart-times-out-firefox-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunError>
+<error message="Test timeout of 200ms exceeded." type="Error">
+<![CDATA[  [firefox] › a.spec.js:9:2 › cart › times out ─────────────────────────────────────────────────────
+
+    Test timeout of 200ms exceeded.
+
+    Error Context: ../test-results/a-cart-times-out-firefox/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Test timeout of 200ms exceeded.
+
+    Error Context: ../test-results/a-cart-times-out-firefox-retry1/error-context.md
+]]>
+</error>
+</testcase>
+</testsuite>
+</testsuites>

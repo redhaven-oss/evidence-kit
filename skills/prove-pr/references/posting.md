@@ -61,7 +61,8 @@ sets a commit status named `evidence` on the PR head:
 
 - pending — no evidence, or evidence for an older commit
   (`gate.require_current`);
-- failure — a FAILED claim (unless `gate.allow_failed`);
+- failure — a FAILED claim (unless `gate.allow_failed`), or failures in the test
+  results on this branch when `gate.fail_on_test_failures` is true (off by default);
 - success — current evidence with no FAILED claims, a `none` entry, or the
   `no-evidence` label on the PR.
 
