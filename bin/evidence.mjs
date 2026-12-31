@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { abBenchmark } from "../lib/bench.mjs";
 import { classify } from "../lib/classify.mjs";
 import { baseGateConfig, loadConfig, CONFIG_FILE } from "../lib/config.mjs";
-import { run, shellQuote, which } from "../lib/exec.mjs";
+import { run, runShell, shellQuote, which } from "../lib/exec.mjs";
 import { checkPr } from "../lib/gate.mjs";
 import {
   changedFiles,
@@ -30,6 +30,8 @@ import { entryWarnings } from "../lib/prose.mjs";
 import { claimFromTests, dirLabels, findTest, readResults, resultsSide, storeResults, watchResults } from "../lib/results.mjs";
 import { renderManifest } from "../lib/render.mjs";
 import { captureTranscript } from "../lib/transcript.mjs";
+
+/** @import { OptionValues, Results, ResultsSide, TestRun } from "../lib/types.d.ts" */
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const log = (msg) => process.stderr.write(`evidence-kit: ${msg}\n`);
@@ -100,7 +102,7 @@ Publishing
 Common options: --base BRANCH (default from .evidence.json, else main), --files a,b
 (the files a claim covers, used for staleness), --id ID, --rerun CMD, --json`;
 
-const COMMON = {
+const COMMON = /** @type {const} */ ({
   base: { type: "string" },
   claim: { type: "string" },
   files: { type: "string" },
@@ -109,10 +111,16 @@ const COMMON = {
   notes: { type: "string" },
   json: { type: "boolean" },
   help: { type: "boolean", short: "h" },
-};
+});
 
+/**
+ * @template {import("node:util").ParseArgsOptionsConfig} const T
+ * @param {string[]} argv
+ * @param {T} options
+ * @returns {{ values: OptionValues<typeof COMMON & T>, positionals: string[] }}
+ */
 function parse(argv, options) {
-  return parseArgs({ args: argv, options: { ...COMMON, ...options }, allowPositionals: true, strict: true });
+  return /** @type {any} */ (parseArgs({ args: argv, options: { ...COMMON, ...options }, allowPositionals: true, strict: true }));
 }
 
 function list(s) {
@@ -168,7 +176,7 @@ function saveResults(ctx, sides, { merge = false } = {}) {
   manifest.updated_at = new Date().toISOString();
   saveManifest(ctx.root, manifest);
   for (const e of linked) log(`updated from the test results: ${before.get(e.id)} → ${e.status} [${e.id}]`);
-  return manifest.results;
+  return /** @type {Results & { head: ResultsSide }} */ (manifest.results);
 }
 
 /** "Tests: 120 passed, 1 failed, …" for one side of the results. */
@@ -178,7 +186,12 @@ function countTests(side) {
   return `${n("passed")} passed, ${n("failed")} failed, ${n("flaky")} passed on retry, ${n("skipped")} skipped`;
 }
 
-/** The results that a test run of evidence-kit wrote. Missing ones are fine; an unreadable file is an error. */
+/**
+ * The results that a test run of evidence-kit wrote. Missing ones are fine; an unreadable file is an error.
+ * @param {ReturnType<typeof context>} ctx
+ * @param {{ head?: TestRun | null, base?: TestRun | null }} runs
+ * @param {{ scope: string | null, error?: Error | null }} opts
+ */
 function saveRunResults(ctx, { head, base }, { scope, error = null }) {
   const file = ctx.config.test_results;
   if (error) throw new Error(`The check is recorded, but its test results are not. ${error.message}`);
@@ -205,6 +218,7 @@ function warnProse(entries) {
   if (any) log("The evidence is for a reviewer who has not read the code. See skills/prove-pr/references/writing.md.");
 }
 
+/** @type {Record<string, (argv: string[]) => Promise<void>>} */
 const commands = {
   async classify(argv) {
     const { values } = parse(argv, { title: { type: "string" }, body: { type: "string" } });
@@ -246,7 +260,7 @@ const commands = {
       add("gh auth", auth.code === 0, auth.code === 0 ? "logged in" : (auth.stderr || auth.stdout).trim().split("\n")[0]);
     } else add("gh", false, "missing — install GitHub CLI 2.99+");
     add("ffmpeg/ffprobe", Boolean(which("ffmpeg") && which("ffprobe")), which("ffmpeg") ? "found" : "missing (needed for video)");
-    let ocOk = fs.existsSync(path.join(openCaptureDir(), "src", "cli", "index.mjs"));
+    const ocOk = fs.existsSync(path.join(openCaptureDir(), "src", "cli", "index.mjs"));
     add("open-capture", ocOk, ocOk ? `${openCaptureDir()} (pinned ${OPEN_CAPTURE_COMMIT.slice(0, 7)})` : "not fetched yet (fetched on first UI recording, or run `evidence-kit doctor --fetch`)");
     try {
       const root = repoRoot();
@@ -371,8 +385,8 @@ const commands = {
     const saved = addEntry(ctx, { kind, claim, ...result, ...measured(result) }, values);
     out(values.json ? saved : `${saved.status}: ${saved.reason}`, values.json);
     if (!readRun) return;
-    let head = null;
-    let error = null;
+    let head;
+    let error;
     try {
       head = readRun(result.data.exit);
     } catch (err) {
@@ -401,7 +415,7 @@ const commands = {
     // The same labels as for a run, so that tests have the same names on both sides.
     const paths = { ...dirLabels(path.join(ctx.root, ".evidence", "worktrees", `base-${commits.base.slice(0, 7)}`)), ...dirLabels(ctx.root) };
     const side = (file, commit) => file && resultsSide(readResults(file, { paths }), { commit, scope, origin: "import" });
-    let results = loadManifest(ctx.root)?.results;
+    let results = loadManifest(ctx.root)?.results ?? {};
     if (values.file || values["base-file"]) {
       const sides = { head: side(values.file, commits.head), base: side(values["base-file"], commits.base) };
       results = saveResults(ctx, sides);
@@ -409,8 +423,9 @@ const commands = {
         log("warning: the results file is older than the current commit. If the tests ran on another commit, name it with --commit.");
     }
     if (!values.test) return out(values.json ? results : Object.entries(results).map(([name, s]) => `${name} ${s.commit.slice(0, 7)}: ${countTests(s)}`).join("\n"), values.json);
-    if (!results?.head) throw new Error("There are no test results for this branch. Pass them with --file.");
-    const names = [...new Set(values.test.map((t) => findTest(results.head.tests, t)))];
+    const { head } = results;
+    if (!head) throw new Error("There are no test results for this branch. Pass them with --file.");
+    const names = [...new Set(values.test.map((t) => findTest(head.tests, t)))];
     const result = claimFromTests(results, names, { failsOnBase: values["fails-on-base"] });
     const saved = addEntry(ctx, { kind: "test", claim: values.claim, source: "run", ...result }, values);
     out(values.json ? saved : `${saved.status}: ${saved.reason}`, values.json);
@@ -577,7 +592,7 @@ const commands = {
     const [id] = positionals;
     const manifest = loadManifest(root);
     const entry = manifest?.entries.find((e) => e.id === id);
-    if (!entry) throw new Error(`No entry "${id}". Run evidence-kit status.`);
+    if (!manifest || !entry) throw new Error(`No entry "${id}". Run evidence-kit status.`);
     if (values.status && !STATUSES.includes(values.status)) throw new Error(`Bad status ${values.status}`);
     if (values.status && entry.source === "run") {
       const allowed = SET_AFTER_RUN[entry.run_status] ?? [];
@@ -616,7 +631,6 @@ const commands = {
     const setup = values.setup ?? ctx.config.setup;
     if (setup) {
       log(`setup in ${dir}: ${setup}`);
-      const { runShell } = await import("../lib/exec.mjs");
       const r = runShell(setup, { cwd: dir, timeoutMs: 30 * 60_000 });
       if (r.code !== 0) throw new Error(`Setup failed (exit ${r.code}).`);
     }
@@ -658,7 +672,7 @@ const commands = {
     const root = repoRoot();
     const config = loadConfig(root);
     const manifest = loadManifest(root);
-    if (!manifest || !manifest.entries.length) throw new Error("No evidence recorded for this branch. Record some, or run `evidence-kit none --reason …`.");
+    if (!manifest?.entries.length) throw new Error("No evidence recorded for this branch. Record some, or run `evidence-kit none --reason …`.");
     const head = headSha(root);
     if (manifest.head !== head) {
       log(`warning: evidence was last updated at ${manifest.head.slice(0, 7)}, HEAD is ${head.slice(0, 7)}; entries from older commits are marked in the evidence`);
@@ -689,7 +703,7 @@ const commands = {
 
   async check(argv) {
     const { values } = parse(argv, { pr: { type: "string" }, repo: { type: "string" }, "set-status": { type: "boolean" } });
-    let root = null;
+    let root = /** @type {string | null} */ (null);
     try {
       root = repoRoot();
     } catch {
@@ -697,7 +711,7 @@ const commands = {
     }
     const config = root ? loadConfig(root) : loadConfig(process.cwd());
     let pr = values.pr ? Number(values.pr) : null;
-    let slug = values.repo ?? process.env.GITHUB_REPOSITORY ?? (root ? originSlug(root) : null);
+    const slug = values.repo ?? process.env.GITHUB_REPOSITORY ?? (root ? originSlug(root) : null);
     if (!pr && process.env.GITHUB_EVENT_PATH && fs.existsSync(process.env.GITHUB_EVENT_PATH)) {
       const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
       pr = event.pull_request?.number ?? (event.issue?.pull_request ? event.issue.number : null) ?? (event.inputs?.pr ? Number(event.inputs.pr) : null);
@@ -777,9 +791,11 @@ function initClaudeSettings(root, force) {
     }
   }
   const before = JSON.stringify(settings);
-  const markets = (settings.extraKnownMarketplaces ??= {});
+  settings.extraKnownMarketplaces ??= {};
+  const markets = settings.extraKnownMarketplaces;
   if (!markets[MARKETPLACE.name] || force) markets[MARKETPLACE.name] = { source: { source: "github", repo: MARKETPLACE.repo } };
-  const enabled = (settings.enabledPlugins ??= {});
+  settings.enabledPlugins ??= {};
+  const enabled = settings.enabledPlugins;
   // An explicit false is someone's decision; only --force overrides it.
   if (enabled[PLUGIN_ID] === undefined || force) enabled[PLUGIN_ID] = true;
   if (JSON.stringify(settings) === before) {

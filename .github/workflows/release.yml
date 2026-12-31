@@ -1,7 +1,8 @@
-# Releases the version in package.json. On a push to main, if no release
-# vX.Y.Z exists yet, the tests run and the release (and its tag) is made,
-# with notes from the merged pull requests. To release, bump "version" in
-# package.json and .claude-plugin/plugin.json; other pushes do nothing.
+# Releases the version in package.json. On a push to main, the tests run. Then,
+# if no release vX.Y.Z exists yet, the release (and its tag) is made, with notes
+# from the merged pull requests. To release, bump "version" in package.json and
+# .claude-plugin/plugin.json. The tests run packages from npm, so they have a job
+# of their own, without the token that can write.
 name: Release
 
 on:
@@ -9,13 +10,30 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency: release
 
 jobs:
-  release:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm test
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -25,25 +43,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(node -p 'require("./package.json").version')
-          plugin=$(node -p 'require("./.claude-plugin/plugin.json").version')
-          if [ "$version" != "$plugin" ]; then
-            echo "::error::package.json says $version but .claude-plugin/plugin.json says $plugin."
-            exit 1
-          fi
           if gh release view "v$version" >/dev/null 2>&1; then
             echo "v$version is already released."
           else
             echo "tag=v$version" >> "$GITHUB_OUTPUT"
           fi
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        if: steps.version.outputs.tag
-        with:
-          node-version: 22
-
-      - name: Test
-        if: steps.version.outputs.tag
-        run: npm test
 
       - name: Release
         if: steps.version.outputs.tag

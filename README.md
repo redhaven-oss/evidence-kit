@@ -279,8 +279,11 @@ hooks/            session note, reminders after opening a PR or pushing
 skills/prove-pr/  the agent workflow and per-kind references
 skills/setup/     /evidence-kit:setup, the repository setup in Claude Code
 templates/        .evidence.json, agent rule snippet, flow example, workflows
-tests/            node --test suites (npm test)
+tests/            node --test suites
 ```
+
+To work on evidence-kit, run `npm ci`, then `npm test`: the linter, the type check and the
+tests. `AGENTS.md` has the rules.
 
 ## License
 

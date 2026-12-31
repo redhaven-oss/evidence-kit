@@ -96,10 +96,10 @@ test("watchResults only takes a file that the run wrote", () => {
   assert.equal(copied(0), null, "an old file put in its place");
   const written = watchResults(tmp, "w.xml");
   fs.writeFileSync(file, xml);
-  assert.equal(written(0).tests.length, 1);
+  assert.equal(written(0)?.tests.length, 1);
   const crashed = watchResults(tmp, "w.xml");
   fs.writeFileSync(file, `${xml} `);
-  assert.match(crashed(1).errors[0], /command failed, but the results show no failed test/);
+  assert.match(crashed(1)?.errors[0], /command failed, but the results show no failed test/);
 });
 
 const H = "b".repeat(40);
@@ -130,7 +130,7 @@ test("the scoreboard follows the claims table and lists every test that did not 
   assert.match(md, /<details><summary>Other tests that passed \(1\)<\/summary>\n\n- `same`\n/);
   assert.match(md, /evidence-kit ran these tests\. Nobody recorded if these results cover all the tests\./);
   assert.doesNotMatch(md, /No full test results/);
-  assert.equal(parseMarker(md).test_failures, 1);
+  assert.equal(parseMarker(md)?.test_failures, 1);
 });
 
 test("scope, origin and stale commits are visible", () => {
@@ -147,7 +147,7 @@ test("scope, origin and stale commits are visible", () => {
 test("without results the report says so, and not when no evidence is needed", () => {
   const md = render(manifest(null));
   assert.match(md, /\*\*The claim is proven by a run\.\*\*\n\nNo full test results were provided\. This report covers only the claims below\.\n/);
-  assert.equal(parseMarker(md).test_failures, null);
+  assert.equal(parseMarker(md)?.test_failures, null);
   const none = [{ id: "none", kind: "none", claim: "No evidence needed", status: "SKIPPED", source: "agent", reason: "Docs only", head: H, files: [], media: [], data: {} }];
   assert.doesNotMatch(render(manifest(null, none)), /full test results/);
   assert.match(render(manifest({ head: side({ a: "failed" }) }, none)), /### Test results/, "results that exist are never hidden");
@@ -157,7 +157,7 @@ test("zero tests never look like a pass", () => {
   const md = render(manifest({ head: side({}, { errors: ["Error: No tests found"] }) }));
   assert.match(md, /\| This pull request \(`bbbbbbb`\) \| \*\*No tests ran\*\* \|/);
   assert.match(md, /reported a problem outside the tests\.\n>\n> - `Error: No tests found`/);
-  assert.equal(parseMarker(md).test_failures, 1);
+  assert.equal(parseMarker(md)?.test_failures, 1);
 });
 
 test("test names and messages cannot break out of the report", () => {
@@ -168,7 +168,7 @@ test("test names and messages cannot break out of the report", () => {
   );
   const md = render(manifest({ head: { ...side({}), ...r } }));
   assert.doesNotMatch(md, /abcdef123456|AKIAABCD/);
-  const row = md.split("\n").find((l) => l.includes("next"));
+  const row = md.split("\n").find((l) => l.includes("next")) ?? "";
   assert.ok(row.startsWith("| ``c › a \\| b \\\\\\| c `x` @someone"), row);
   assert.match(row, /\\\| next \\\| row \\\|`` \| ❌ Failed \|$/);
   assert.match(md, /\n````text\n@someone broke it\n```\n<\/details> token=\[REDACTED\]/, "the fence is longer than the one in the message");
@@ -185,10 +185,11 @@ test("a long test list never pushes out a claim, and the report says what is mis
   for (const part of ["### 1. Claim number 1", "### 2. Claim number 2", "Made with evidence-kit"]) assert.ok(md.includes(part), part);
   assert.equal(md.split("y").length - 1 >= 58000, true, "the claims' own output is not shortened");
   const listed = md.match(/^\| `suite/gm)?.length ?? 0;
-  const [, hidden, total, failed] = md.match(/\*\*(\d+) of the (\d+) tests are not listed here,\*\* .* (\d+) of them failed/).map(Number);
+  const [, hidden, total, failed] = md.match(/\*\*(\d+) of the (\d+) tests are not listed here,\*\* .* (\d+) of them failed/)?.map(Number) ?? [];
   assert.deepEqual([listed + hidden, total, failed], [5000, 5000, hidden]);
   const passing = render(manifest({ head: side(many(5000, "passed")) }));
-  const shown = passing.match(/^- `suite/gm).length;
+  const shown = passing.match(/^- `suite/gm)?.length ?? 0;
+  assert.ok(shown > 0);
   assert.match(passing, new RegExp(`\\*\\*${5000 - shown} of the 5000 tests are not listed here,\\*\\*`));
 });
 

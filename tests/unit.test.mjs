@@ -193,8 +193,8 @@ test("render produces a marker, a table and attachment references", () => {
   assert.match(markdown, /^<sub>Evidence for commit `bbbbbbb`, compared with `origin\/main` at `aaaaaaa`\. Made with evidence-kit\.<\/sub>$/m);
   assert.doesNotMatch(markdown, /Re-run|\| Why \|/);
   const marker = parseMarker(markdown);
-  assert.equal(marker.head, "b".repeat(40));
-  assert.equal(marker.statuses.length, 4);
+  assert.equal(marker?.head, "b".repeat(40));
+  assert.equal(marker?.statuses.length, 4);
 });
 
 test("render a none entry", () => {
@@ -341,7 +341,7 @@ test("the report says who gave the result, in the table and in the hidden commen
   assert.match(run, /^<!-- evidence-kit:v1 head=b{40} statuses=PROVEN -->\n<!-- evidence-kit-detail:v1 by=run -->\n/);
   assert.equal(run.split("evidence-kit:v1").length, 2, "the second comment does not hold the marker text");
   assert.match(run, /\| ✅ Proven by a run · command output \|/);
-  assert.deepEqual(parseMarker(run).by, ["run"]);
+  assert.deepEqual(parseMarker(run)?.by, ["run"]);
   for (const status of ["PROVEN", "FAILED", "NOT-EVIDENCED", "MEASURED"]) {
     const agent = oneEntry({ source: "agent", run_status: undefined, status });
     assert.doesNotMatch(agent.replace(/^<!--.*$/gm, ""), /proven/i, status);

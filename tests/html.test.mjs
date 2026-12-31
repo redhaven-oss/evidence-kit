@@ -57,8 +57,10 @@ test("recorded text only shows; it is never markup", () => {
   const out = html(m);
   const tags = new Set([...out.matchAll(/<\/?([a-z0-9]+)/g)].map((x) => x[1]));
   for (const bad of ["script", "a", "b"]) assert.ok(!tags.has(bad), bad);
-  assert.equal(out.match(/<details>/g).length, out.match(/<\/details>/g).length);
-  assert.equal(out.match(/<img /g).length, 1, "only the real screenshot");
+  const count = (text) => out.split(text).length - 1;
+  assert.ok(count("<details>") > 0);
+  assert.equal(count("<details>"), count("</details>"));
+  assert.equal(count("<img "), 1, "only the real screenshot");
   const seen = noTags(out).split(EVIL).length - 1;
   assert.ok(seen >= 14, `the text shows as it was recorded, in all ${seen} places`);
   // The same in the no-evidence report.
