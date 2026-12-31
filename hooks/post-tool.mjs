@@ -1,6 +1,7 @@
 // After `gh pr create` or `git push`, remind the agent to record, post or refresh evidence.
 // This only informs. There is no hook before `gh pr create`: a note on a command that may run
 // reaches the agent with its result, so only a block could act earlier, and evidence-kit never blocks.
+import { shortSha } from "../lib/git.mjs";
 import { CLI, emit, evidenceState, isFresh, isPrCreate, isPush, readInput } from "./lib.mjs";
 
 const input = await readInput();
@@ -19,7 +20,7 @@ const unreviewed = entries
   .filter((e) => ["video", "screenshots"].includes(e.kind) && e.status === "NOT-EVIDENCED" && /not reviewed|review the/.test(e.reason ?? ""))
   .map((e) => e.id);
 
-let note = null;
+let note;
 if (created && !entries.length) {
   note = `The PR is open, but this branch has no evidence, so reviewers see none. If the change can be shown to work, follow the evidence-kit:prove-pr skill (start with \`${CLI} classify\`), then run \`${CLI} post\`. If it needs no evidence, run \`${CLI} none --reason "<why>"\` and post that. If you cannot prove something here, say so in the evidence; never invent proof.`;
 } else if (created && stale.length) {
@@ -29,9 +30,9 @@ if (created && !entries.length) {
 } else if (created) {
   note = `The PR is open. Publish its evidence now with \`${CLI} post\` (it posts the "Evidence" pull request artifact, or a comment when the repo has no artifacts, with videos and screenshots inline, and replaces any earlier evidence).`;
 } else if (stale.length) {
-  note = `You pushed ${state.head.slice(0, 7)}; the new commits changed what ${stale.join(", ")} cover. If the PR is open, re-record those (follow evidence-kit:prove-pr) and run \`${CLI} post\` so the PR shows current evidence.`;
+  note = `You pushed ${shortSha(state.head)}; the new commits changed what ${stale.join(", ")} cover. If the PR is open, re-record those (follow evidence-kit:prove-pr) and run \`${CLI} post\` so the PR shows current evidence.`;
 } else if (state.manifest) {
-  note = `If this branch has an open PR, run \`${CLI} post\` so the PR shows the evidence for ${state.head.slice(0, 7)}.`;
+  note = `If this branch has an open PR, run \`${CLI} post\` so the PR shows the evidence for ${shortSha(state.head)}.`;
 }
 if (!note) process.exit(0);
 

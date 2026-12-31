@@ -9,7 +9,9 @@ import { after, test } from "node:test";
 import { installPlaywright, loadPlaywright } from "../lib/ui.mjs";
 
 const dirs = [];
-after(() => dirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+after(() => {
+  for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
+});
 
 /** A repo dir; `repo` and `tools` say whether each has a fake Playwright and whether its browser exists. */
 function fixture({ repo, tools }) {

@@ -1,0 +1,47 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUndeclaredDependencies": {
+          "level": "error",
+          "options": { "devDependencies": false, "peerDependencies": false, "optionalDependencies": false }
+        }
+      },
+      "style": {
+        "useTemplate": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "node:child_process": "Use run, runShell or timeShell of lib/exec.mjs, or git of lib/git.mjs. They handle a missing program, a timeout and a non-zero exit in one way.",
+              "child_process": "Use run, runShell or timeShell of lib/exec.mjs, or git of lib/git.mjs. They handle a missing program, a timeout and a non-zero exit in one way."
+            }
+          }
+        }
+      },
+      "suspicious": {
+        "noConsole": "error",
+        "noExplicitAny": "off",
+        "noImportCycles": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["lib/exec.mjs", "bin/open-capture-mcp.mjs"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    },
+    {
+      "includes": ["lib/transcript.mjs"],
+      "linter": { "rules": { "suspicious": { "noControlCharactersInRegex": "off" } } }
+    },
+    {
+      "includes": ["tests/**"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" }, "suspicious": { "noConsole": "off" } } }
+    }
+  ]
+}

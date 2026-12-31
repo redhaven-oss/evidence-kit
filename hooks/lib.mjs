@@ -1,7 +1,9 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { git } from "../lib/git.mjs";
+
+/** @import { Manifest } from "../lib/types.d.ts" */
 
 export const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const CLI = `node "${path.join(KIT_ROOT, "bin", "evidence.mjs")}"`;
@@ -20,19 +22,14 @@ export function emit(obj) {
   process.stdout.write(JSON.stringify(obj));
 }
 
-function git(args, cwd) {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
-  return r.status === 0 ? r.stdout.trim() : null;
-}
-
 /** State of the evidence for the repo at cwd, or null outside a repo. */
 export function evidenceState(cwd) {
-  const root = git(["rev-parse", "--show-toplevel"], cwd);
+  const root = git(["rev-parse", "--show-toplevel"], cwd, { allowFail: true });
   if (!root) return null;
-  const branch = git(["branch", "--show-current"], root) || "detached";
-  const head = git(["rev-parse", "HEAD"], root);
+  const branch = git(["branch", "--show-current"], root, { allowFail: true }) || "detached";
+  const head = git(["rev-parse", "HEAD"], root, { allowFail: true });
   const file = path.join(root, ".evidence", "branches", branch.replace(/[^A-Za-z0-9._-]/g, "_"), "manifest.json");
-  let manifest = null;
+  let manifest = /** @type {Manifest | null} */ (null);
   try {
     manifest = JSON.parse(fs.readFileSync(file, "utf8"));
   } catch {
@@ -60,6 +57,6 @@ export function isFresh(entry, head, root) {
   if (entry.head === head) return true;
   const args = ["diff", "--name-only", entry.head, head];
   if (entry.files?.length) args.push("--", ...entry.files);
-  const changed = git(args, root);
+  const changed = git(args, root, { allowFail: true });
   return changed !== null && changed === "";
 }
